@@ -11,7 +11,6 @@ from jasentool import __version__
 from jasentool.config import VERSIONS_FALLBACK
 from jasentool.log import setup_logging
 from jasentool.main import OptionsParser
-from jasentool.rebuild_manifests import parse_tool_versions
 from jasentool.rerun_software import RERUN_TOOLS
 
 
@@ -25,6 +24,8 @@ def _init_logging(verbose=False):
 
 
 def _parse_tool_versions(_ctx, _param, values):
+    # pylint: disable-next=import-outside-toplevel
+    from jasentool.rebuild_manifests import parse_tool_versions
     try:
         return parse_tool_versions(values)
     except ValueError as exc:

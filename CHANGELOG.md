@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- jasentool starts in about 0.07 s instead of about 1 s (4 s on a cold start): each subcommand loads only its own module's dependencies, so `--version`, `create-yaml` and `count-reads` no longer load pandas, matplotlib, seaborn, Biopython, pymongo and pydantic.
 - `rebuild-manifests` fails a sample that lacks a required manifest input made by its JASEN release (a required output, the run metadata, or any one of the profile's VCF sources): no manifest or versions file is written for it, and its missing outputs are listed in `rebuild_manifests_failed.csv` in the output directory. Previously a manifest was written with the missing fields left out.
 - `check-backup` and `rebuild-manifests` check each sample only for outputs its JASEN release made, read from the sample's `analysis_meta.json`; `jasentool/config.py` records the first and last release that made each output. `check-backup` adds a `jasen_release` column, and its stats count each output only over the samples whose release made it.
 - The reference-aligned BAM and its index (`bwa_mem_ref`, `samtools_index_ref`) are required for every non-TB profile with a reference genome, like the other sample-specific IGV data (the VCF and TB's tbprofiler BAM).

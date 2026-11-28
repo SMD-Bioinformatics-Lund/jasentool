@@ -2,6 +2,7 @@
 import json
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import yaml
@@ -130,6 +131,18 @@ def test_help_exits_zero(subcommand):
     result = runner.invoke(cli, [subcommand, "--help"])
     assert result.exit_code == 0
     assert subcommand in result.output or "Usage" in result.output
+
+
+def test_cli_import_leaves_subcommand_dependencies_unloaded():
+    heavy = ["pandas", "numpy", "matplotlib", "seaborn", "Bio", "pymongo", "bson",
+             "pydantic", "pysam", "cyvcf2", "requests", "rauth", "tqdm", "yaml", "openpyxl"]
+    script = (
+        "import sys, jasentool.cli; "
+        f"print(','.join(m for m in {heavy!r} if m in sys.modules))"
+    )
+    result = subprocess.run([sys.executable, "-c", script],
+                            capture_output=True, text=True, check=True)
+    assert result.stdout.strip() == ""
 
 
 # ── missing required args exits non-zero ──────────────────────────────────────
