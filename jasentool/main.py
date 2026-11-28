@@ -185,6 +185,11 @@ class OptionsParser:
         from jasentool.create_yaml import CreateYaml
         CreateYaml().run(options)
 
+    def convert_yaml(self, options):
+        """Convert a JASEN 1.1.x/1.2.0 Bonsai YAML into the create-yaml manifest format"""
+        from jasentool.convert_yaml import ConvertYaml
+        ConvertYaml(options).run()
+
     def format_cdm(self, options):
         """Build a CDM input file from a JASEN sample manifest"""
         from jasentool.format_cdm import FormatCdm

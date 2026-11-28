@@ -125,7 +125,7 @@ def test_transform_cgmlst_csv_bed_columns(cgmlst_csv, tmp_path):
 @pytest.mark.parametrize("subcommand", [
     "find", "validate-pipelines", "identify-missing",
     "reformat-csv", "converge-catalogues", "post-align-qc",
-    "concatenate-files", "create-yaml", "rebuild-manifests", "rerun-software",
+    "concatenate-files", "create-yaml", "convert-yaml", "rebuild-manifests", "rerun-software",
     "compare-results",
 ])
 def test_help_exits_zero(subcommand):
@@ -177,6 +177,7 @@ print(matplotlib.get_backend())
     ("reformat-csv", []),
     ("concatenate-files", []),
     ("create-yaml", []),
+    ("convert-yaml", []),
     ("rebuild-manifests", []),
     ("rerun-software", []),
     ("compare-results", []),
