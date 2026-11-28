@@ -1,35 +1,13 @@
 """Module for executing each module/class"""
+# Subcommand modules are imported where they are used so that starting jasentool
+# only loads the dependencies of the command being run.
+# pylint: disable=import-outside-toplevel
 
 import os
 import sys
 import json
 import pprint
-from bson import ObjectId
 
-from jasentool.database import Database
-from jasentool.validate import Validate
-from jasentool.utils import Utils
-from jasentool.missing import Missing
-from jasentool.sample_utils import parse_dir
-from jasentool.convert import Convert
-from jasentool.fix import Fix
-from jasentool.converge import Converge
-from jasentool.qc import QC
-from jasentool.count_reads import CountReads
-from jasentool.ncbi import NCBI
-from jasentool.bigsdb import BIGSdb
-from jasentool.concatenate import Concatenate
-from jasentool.create_yaml import CreateYaml
-from jasentool.format_cdm import FormatCdm
-from jasentool.annotate_delly import AnnotateDelly
-from jasentool.minority_report import MinorityReport
-from jasentool.create_blacklist import CreateBlacklist
-from jasentool.check_backup import CheckBackup
-from jasentool.compare_bonsai import CompareBonsai
-from jasentool.rebuild_manifests import RebuildManifests
-from jasentool.rerun_software import RerunSoftware
-from jasentool.compare_distances import CompareDistances
-from jasentool.compare_results import CompareResults
 from jasentool.log import get_logger
 
 logger = get_logger(__name__)
@@ -76,6 +54,8 @@ class OptionsParser:
 
     def find(self, options):
         """Find entry in mongodb"""
+        from bson import ObjectId
+        from jasentool.database import Database
         Database.initialize(options.db_name, uri=options.address)
         output_fpaths = self._get_output_fpaths(options.query, options.output_dir,
                                                 options.output_file, options.prefix,
@@ -92,6 +72,8 @@ class OptionsParser:
 
     def validate_pipelines(self, options):
         """Execute validation of old vs new pipeline results"""
+        from jasentool.database import Database
+        from jasentool.validate import Validate
         Database.initialize(options.db_name, uri=options.address)
         input_files = self._input_to_process(options.input_file, options.input_dir)
         output_fpaths = self._get_output_fpaths(input_files, options.output_dir,
@@ -102,6 +84,11 @@ class OptionsParser:
 
     def identify_missing(self, options):
         """Execute search for missing samples from new pipeline results"""
+        from jasentool.compare_bonsai import CompareBonsai
+        from jasentool.database import Database
+        from jasentool.missing import Missing
+        from jasentool.sample_utils import parse_dir
+        from jasentool.utils import Utils
         utils = Utils()
         handler = Missing()
         db = Database()
@@ -131,6 +118,8 @@ class OptionsParser:
 
     def transform_file_format(self, options):
         """Execute conversion of file formats"""
+        from jasentool.convert import Convert
+        from jasentool.utils import Utils
         utils = Utils()
         handler = Convert()
         input_file = options.input_file[0]
@@ -142,6 +131,8 @@ class OptionsParser:
 
     def reformat_csv(self, options):
         """Execute fixing of file to desired format(s)"""
+        from jasentool.fix import Fix
+        from jasentool.utils import Utils
         utils = Utils()
         handler = Fix()
         csv_files, assays = handler.fix_csv(options.csv_file, options.output_file, options.alter_sample_id)
@@ -153,17 +144,20 @@ class OptionsParser:
 
     def converge_catalogues(self, options):
         """Execute convergence of mutation catalogues"""
+        from jasentool.converge import Converge
         handler = Converge(options.output_dir)
         handler.run(options.save_dbs)
 
     def post_align_qc(self, options):
         """Execute retrieval of qc results"""
+        from jasentool.qc import QC
         qc = QC(options)
         json_result = qc.run()
         qc.write_json_result(json_result, options.output_file)
 
     def count_reads(self, options):
         """Count reads in FASTQ file(s) and write JSON result."""
+        from jasentool.count_reads import CountReads
         handler = CountReads()
         result = handler.run(options.input_file, getattr(options, 'sample_id', None))
         with open(options.output_file, 'w', encoding="utf-8") as fout:
@@ -171,30 +165,37 @@ class OptionsParser:
 
     def download_ncbi(self, options):
         """Download genome FASTA and GFF from NCBI Datasets v2 API."""
+        from jasentool.ncbi import NCBI
         NCBI(options).run()
 
     def download_bigsdb(self, options):
         """Download cgMLST scheme alleles from PubMLST or BIGSdb Pasteur via OAuth1."""
+        from jasentool.bigsdb import BIGSdb
         BIGSdb(options).run()
 
     def concatenate_files(self, options):
         """Concatenate multiple YAML files into one"""
+        from jasentool.concatenate import Concatenate
         Concatenate.run(options.input_files, options.output_file)
 
     def create_yaml(self, options):
         """Create YAML input file for Bonsai upload"""
+        from jasentool.create_yaml import CreateYaml
         CreateYaml().run(options)
 
     def format_cdm(self, options):
         """Build a CDM input file from a JASEN sample manifest"""
+        from jasentool.format_cdm import FormatCdm
         FormatCdm().run(options)
 
     def minority_report(self, options):
         """Compute minority base distribution from a pre-computed mpileup file."""
+        from jasentool.minority_report import MinorityReport
         MinorityReport().run(options.mpileup, options.output, options.blacklist)
 
     def create_blacklist(self, options):
         """Create a minority variant blacklist from a set of BAM files."""
+        from jasentool.create_blacklist import CreateBlacklist
         CreateBlacklist(samtools=options.samtools).run(
             options.input_file, options.input_dir,
             options.output_dir, options.output_file,
@@ -204,26 +205,32 @@ class OptionsParser:
 
     def annotate_delly(self, options):
         """Annotate Delly SV VCF with gene/locus_tag from a tabix BED."""
+        from jasentool.annotate_delly import AnnotateDelly
         AnnotateDelly().run(options.vcf, options.bed, options.output)
 
     def check_backup(self, options):
         """Cross-check MongoDB samples against the backup storage tree."""
+        from jasentool.check_backup import CheckBackup
         CheckBackup(options).run()
 
     def rebuild_manifests(self, options):
         """Rebuild Bonsai manifest YAMLs from the backup storage tree."""
+        from jasentool.rebuild_manifests import RebuildManifests
         RebuildManifests(options).run()
 
     def rerun_software(self, options):
         """Re-run a supported JASEN tool on the inputs listed in a CSV."""
+        from jasentool.rerun_software import RerunSoftware
         RerunSoftware(options).run()
 
     def compare_distances(self, options):
         """Build cgMLST distance matrices for two chewBBACA tables and their difference."""
+        from jasentool.compare_distances import CompareDistances
         CompareDistances(options).run()
 
     def compare_results(self, options):
         """Compare a TB run's tb-profiler results with Bonsai v2."""
+        from jasentool.compare_results import CompareResults
         CompareResults(options).run()
 
     def parse_options(self, options):
