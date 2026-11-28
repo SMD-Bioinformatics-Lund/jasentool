@@ -32,6 +32,16 @@ def _parse_tool_versions(_ctx, _param, values):
         raise click.BadParameter(str(exc)) from exc
 
 
+def _parse_prefixes(_ctx, _param, values):
+    # pylint: disable-next=import-outside-toplevel
+    from jasentool.convert_yaml import parse_prefixes
+    try:
+        parse_prefixes(values)
+        return values
+    except ValueError as exc:
+        raise click.BadParameter(str(exc)) from exc
+
+
 @click.group()
 @click.version_option(__version__)
 def cli():
@@ -361,6 +371,35 @@ def create_yaml_cmd(amrfinder, bam, bai, bracken, chewbbaca, database_info, emmt
         virulencefinder=virulencefinder, output=output,
     )
     _parser().create_yaml(options)
+
+
+@cli.command('convert-yaml')
+@click.option('-i', '--input', 'input_file', required=True,
+              type=click.Path(exists=True, dir_okay=False),
+              help='<sample_id>_bonsai.yaml written by JASEN 1.1.0-1.2.0')
+@click.option('-o', '--output', required=True, type=click.Path(),
+              help='Path to the converted manifest')
+@click.option('--versions', type=click.Path(exists=True, dir_okay=False), default=None,
+              help="The run's versions.yml; without it, the JASEN release's tool versions are used")
+@click.option('--jasen-version', type=click.Choice(sorted(VERSIONS_FALLBACK)), default=None,
+              help="JASEN release whose tool and database versions fill gaps "
+                   "(default: read from the YAML's nextflow_run_info)")
+@click.option('--replace-prefix', multiple=True, metavar='OLD=NEW', callback=_parse_prefixes,
+              help='Rewrite paths starting with OLD to start with NEW (repeatable)')
+@click.option('--reference-genome-accession', default=None,
+              help='Reference genome accession (e.g. NC_002951.2) for IGV tracks')
+def convert_yaml_cmd(input_file, output, versions, jasen_version, replace_prefix,
+                     reference_genome_accession):
+    """Convert a JASEN 1.1.x/1.2.0 Bonsai YAML into the create-yaml manifest format."""
+    _init_logging()
+    options = types.SimpleNamespace(
+        input=input_file, output=output, versions=versions, jasen_version=jasen_version,
+        replace_prefix=replace_prefix, reference_genome_accession=reference_genome_accession,
+    )
+    try:
+        _parser().convert_yaml(options)
+    except ValueError as exc:
+        raise click.ClickException(str(exc)) from exc
 
 
 @cli.command('format-cdm')

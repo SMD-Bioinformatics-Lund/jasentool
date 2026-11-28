@@ -43,6 +43,7 @@ Run `jasentool --help` to list subcommands, or `jasentool <subcommand> --help` f
 |------------|-------------|
 | `check-backup` | Cross-check Bonsai samples against the backup storage tree |
 | `rebuild-manifests` | Rebuild Bonsai manifests from the backup storage tree |
+| `convert-yaml` | Convert a JASEN 1.1.x/1.2.0 Bonsai YAML into the `create-yaml` manifest format |
 | `rerun-software` | Re-run chewBBACA, AMRFinderPlus, ResFinder or ShigaTyper on backed-up inputs |
 | `compare-distances` | Build cgMLST distance matrices for two chewBBACA tables and their difference |
 | `compare-results` | Compare a TB run's tb-profiler results with a Bonsai v2 database |

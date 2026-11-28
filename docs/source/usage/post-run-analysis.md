@@ -291,6 +291,40 @@ jasentool rebuild-manifests \
   -o rebuilt_manifests/
 ```
 
+## convert-yaml
+
+Convert a `<sample_id>_bonsai.yaml` written by JASEN 1.1.0–1.2.0 into the manifest format that `create-yaml` writes, for uploading to Bonsai v3 with bonsai-prp 2.0.0. From 1.3.0, JASEN runs `create-yaml` itself, so those YAMLs need no conversion.
+
+```
+jasentool convert-yaml -i <YAML> -o <MANIFEST>
+                       [--versions <VERSIONS_YML>] [--jasen-version <RELEASE>]
+                       [--replace-prefix OLD=NEW ...] [--reference-genome-accession <ACCESSION>]
+```
+
+The old YAML has one key per tool holding the path of its result. Each key is passed to `create-yaml` as the matching option (`postalnqc` as `--postalignqc` and `software_info` as `--database-info`), so the manifest is the one `create-yaml` writes for the same files. The BAM and VCF IGV tracks are kept; the tbdb BED tracks are left out, as in `rebuild-manifests`, because they are reference data rather than the sample's. The paths themselves are not changed unless `--replace-prefix` matches them, and a path that doesn't exist is reported with a warning.
+
+The old YAML records no tool versions. They come from `--versions`, the run's `versions.yml`, with gaps filled from the JASEN release's versions; without `--versions`, the release's versions are used for every tool. The release is read from the `nextflow_run_info` file the YAML points to, or given with `--jasen-version`. With neither, the manifest has no tool versions.
+
+Unlike `rebuild-manifests`, `convert-yaml` doesn't check that the sample has every output its release made or look the sample up in Bonsai; it converts what the old YAML lists.
+
+| Argument | Required | Default | Description |
+|----------|----------|---------|-------------|
+| `-i`/`--input` | Yes | — | `<sample_id>_bonsai.yaml` from JASEN 1.1.0–1.2.0 |
+| `-o`/`--output` | Yes | — | Path for the converted manifest |
+| `--versions` | No | — | The run's `versions.yml` |
+| `--jasen-version` | No | from `nextflow_run_info` | JASEN release whose tool and database versions fill gaps |
+| `--replace-prefix` | No | — | `OLD=NEW`: rewrite paths under the `OLD` directory to sit under `NEW`, e.g. after the results moved to backup. Repeatable; the longest matching `OLD` wins |
+| `--reference-genome-accession` | No | — | Reference genome accession for IGV tracks, as for `create-yaml` |
+
+**Example**
+
+```bash
+jasentool convert-yaml \
+  -i S1_bonsai.yaml \
+  -o S1.yaml \
+  --replace-prefix /fs1/results/jasen=/backup/jasen
+```
+
 ## rerun-software
 
 Re-run one of chewBBACA, AMRFinderPlus, ResFinder or ShigaTyper on backed-up inputs, for example after a tool, schema or database update. Arguments and output names follow JASEN's modules, so the results can sit alongside the backed-up ones. Compare old and new chewBBACA allele calls with `compare-distances`.
