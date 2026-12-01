@@ -6,6 +6,8 @@ import pytest
 import yaml
 from click.testing import CliRunner
 
+from jasentool.cdm.io_manifest import read_manifest
+from jasentool.cdm.loader import parse_base_results_from_manifest
 from jasentool.cli import cli
 from jasentool.config import VERSIONS_FALLBACK
 from jasentool.convert_yaml import ConvertYaml, parse_prefixes
@@ -41,7 +43,13 @@ def run_dir(tmp_path):
     files["software_info"] = str(meta)
     run_info = root / "analysis_metadata" / "S1_analysis_meta.json"
     run_info.parent.mkdir(parents=True)
-    run_info.write_text(json.dumps({"version": "1.1.2"}))
+    run_info.write_text(json.dumps({
+        "pipeline": "jasen", "version": "1.1.2", "commit": "null", "command": "nextflow run",
+        "release_life_cycle": "diagnostic", "analysis_profile": ["saureus"],
+        "configuration_files": [], "workflow_name": "run", "assay": "saureus",
+        "date": "2025-01-01T00:00:00", "sequencing_run": "250101_X",
+        "sequencing_platform": "illumina", "sequencing_type": "PE",
+    }))
     files["nextflow_run_info"] = str(run_info)
     return root, files
 
@@ -145,12 +153,22 @@ def test_versions_file_wins_over_release_versions(run_dir, tmp_path):
     assert entries["quast"]["software_version"] == VERSIONS_FALLBACK["1.1.2"]["quast"]
 
 
-def test_jasen_version_when_run_info_is_missing(run_dir, tmp_path):
+def _set_release(files, release):
+    with open(files["nextflow_run_info"], encoding="utf-8") as fin:
+        run_info = json.load(fin)
+    run_info["version"] = release
+    with open(files["nextflow_run_info"], "w", encoding="utf-8") as fout:
+        json.dump(run_info, fout)
+
+
+def test_jasen_version_when_run_info_has_no_known_release(run_dir, tmp_path):
     _, files = run_dir
+    _set_release(files, "dev")
     data = _old_yaml(files)
-    del data["nextflow_run_info"]
-    _, without = _convert(tmp_path, data)
-    assert "software_version" not in _by_software(without)["amrfinder"]
+    result, without = _convert(tmp_path, data)
+    assert result.exit_code != 0
+    assert "no version found for amrfinder" in result.output
+    assert without is None
     _, with_release = _convert(tmp_path, data, "--jasen-version", "1.1.2")
     assert _by_software(with_release)["amrfinder"]["software_version"] == (
         VERSIONS_FALLBACK["1.1.2"]["amrfinderplus"])
@@ -174,6 +192,7 @@ def test_replace_prefix_rewrites_every_path(run_dir, tmp_path):
 
 def test_v1_2_0_keys(run_dir, tmp_path):
     root, files = run_dir
+    _set_release(files, "1.2.0")
     extra = {
         "samtools": _touch(root / "coverage" / "S1_bwa_mapcoverage.txt"),
         "nanoplot": _touch(root / "nanoplot" / "S1_NanoStats.txt"),
@@ -183,9 +202,50 @@ def test_v1_2_0_keys(run_dir, tmp_path):
     entries = _by_software(manifest)
     assert entries["samtools"] == {
         "software": "samtools", "subcommand": "coverage",
-        "software_version": VERSIONS_FALLBACK["1.1.2"]["samtools"], "uri": extra["samtools"]}
+        "software_version": VERSIONS_FALLBACK["1.2.0"]["samtools"], "uri": extra["samtools"]}
     assert entries["nanoplot"]["uri"] == extra["nanoplot"]
     assert entries["kleborate"]["uri"] == extra["kleborate"]
+
+
+@pytest.mark.parametrize("content", ["", "p:\n  amrfinderplus:\n    version: ''\n"])
+def test_unusable_versions_file_falls_back_to_release_versions(run_dir, tmp_path, content):
+    _, files = run_dir
+    versions = tmp_path / "versions.yml"
+    versions.write_text(content)
+    _, manifest = _convert(tmp_path, _old_yaml(files), "--versions", str(versions))
+    assert all(entry.get("software_version") for entry in manifest["analysis_result"])
+
+
+def test_leaves_out_shigapass(run_dir, tmp_path):
+    root, files = run_dir
+    shigapass = _touch(root / "shigapass" / "S1_shigapass.csv")
+    result, manifest = _convert(tmp_path, _old_yaml(files, shigapass=shigapass))
+    assert result.exit_code == 0, result.output
+    assert "shigapass" not in _by_software(manifest)
+    assert "amrfinder" in _by_software(manifest)
+
+
+def test_manifest_is_accepted_by_format_cdm(run_dir, tmp_path):
+    root, files = run_dir
+    run_info = open(files["nextflow_run_info"], encoding="utf-8").read()
+    shigapass = _touch(root / "shigapass" / "S1_shigapass.csv")
+    data = _old_yaml(files, shigapass=shigapass, sample_id="S100")
+    result, _ = _convert(tmp_path, data)
+    assert result.exit_code == 0, result.output
+    parsed = parse_base_results_from_manifest(read_manifest(tmp_path / "S1.yaml"))
+    assert parsed.pipeline.pipeline_info.definition.release_life_cycle == "production"
+    assert open(files["nextflow_run_info"], encoding="utf-8").read() == run_info
+
+
+def test_refuses_to_overwrite_its_input(run_dir, tmp_path):
+    _, files = run_dir
+    old = tmp_path / "S1.yaml"
+    old.write_text(yaml.safe_dump(_old_yaml(files)))
+    before = old.read_text()
+    result = runner.invoke(cli, ["convert-yaml", "-i", str(old), "-o", str(old)])
+    assert result.exit_code != 0
+    assert "is the input file" in result.output
+    assert old.read_text() == before
 
 
 def test_single_group_string(run_dir, tmp_path):
@@ -202,18 +262,36 @@ def test_rejects_create_yaml_manifest(run_dir, tmp_path):
     assert "already in the create-yaml format" in result.output
 
 
-def test_rejects_yaml_without_groups(run_dir, tmp_path):
+@pytest.mark.parametrize("key", ["sample_id", "sample_name", "lims_id", "groups",
+                                 "nextflow_run_info"])
+def test_rejects_yaml_without_a_required_key(run_dir, tmp_path, key):
     _, files = run_dir
     data = _old_yaml(files)
-    del data["groups"]
-    result, _ = _convert(tmp_path, data)
+    del data[key]
+    result, manifest = _convert(tmp_path, data)
     assert result.exit_code != 0
-    assert "has no groups" in result.output
+    assert f"has no {key}" in result.output
+    assert manifest is None
 
 
-def test_rejects_malformed_prefix(run_dir, tmp_path):
+def test_rejects_a_single_tool_without_a_version(run_dir, tmp_path):
+    root, files = run_dir
+    data = _old_yaml(files, kleborate=_touch(root / "kleborate" / "S1_kleborate.txt"))
+    result, manifest = _convert(tmp_path, data)
+    assert result.exit_code != 0
+    assert "no version found for kleborate;" in result.output
+    assert manifest is None
+    versions = tmp_path / "versions.yml"
+    versions.write_text(yaml.safe_dump({"kleborate": {"kleborate": {"version": "3.1.3"}}}))
+    result, manifest = _convert(tmp_path, data, "--versions", str(versions))
+    assert result.exit_code == 0, result.output
+    assert _by_software(manifest)["kleborate"]["software_version"] == "3.1.3"
+
+
+@pytest.mark.parametrize("prefix", ["/fs1", "=/new", "/old=", "="])
+def test_rejects_malformed_prefix(run_dir, tmp_path, prefix):
     _, files = run_dir
-    result, _ = _convert(tmp_path, _old_yaml(files), "--replace-prefix", "/fs1")
+    result, _ = _convert(tmp_path, _old_yaml(files), "--replace-prefix", prefix)
     assert result.exit_code != 0
     assert "expected OLD=NEW" in result.output
 
@@ -226,3 +304,22 @@ def test_replace_prefix_matches_whole_directories():
     converter = ConvertYaml(types.SimpleNamespace(replace_prefix=["/data=/new"]))
     assert converter._rewrite("/data/S1.vcf") == "/new/S1.vcf"  # pylint: disable=protected-access
     assert converter._rewrite("/data2/S1.vcf") == "/data2/S1.vcf"  # pylint: disable=protected-access
+
+
+@pytest.mark.parametrize("prefix,path,expected", [
+    ("/archive=/", "/archive/S1.vcf", "/S1.vcf"),
+    ("/archive=/", "/archive", "/"),
+    ("/archive=/", "/archive2/S1.vcf", "/archive2/S1.vcf"),
+    ("/=/archive", "/data/S1.vcf", "/archive/data/S1.vcf"),
+    ("/=/archive", "/", "/archive/"),
+    ("/=/archive", "data/S1.vcf", "data/S1.vcf"),
+    ("/=/", "/data/S1.vcf", "/data/S1.vcf"),
+])
+def test_replace_prefix_accepts_the_root_directory(prefix, path, expected):
+    converter = ConvertYaml(types.SimpleNamespace(replace_prefix=[prefix]))
+    assert converter._rewrite(path) == expected  # pylint: disable=protected-access
+
+
+def test_replace_prefix_root_is_the_last_match():
+    converter = ConvertYaml(types.SimpleNamespace(replace_prefix=["/=/a", "/data=/b"]))
+    assert converter._rewrite("/data/S1.vcf") == "/b/S1.vcf"  # pylint: disable=protected-access
