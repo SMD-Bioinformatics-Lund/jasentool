@@ -1,3 +1,7 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "jasentool"
 dynamic = ["version"]
@@ -17,8 +21,6 @@ classifiers = [
     "Programming Language :: Python :: 3.12",
 ]
 dependencies = [
-    "setuptools",
-    "wheel",
     "requests",
     "tqdm",
     "pandas",
@@ -37,9 +39,9 @@ dependencies = [
 ]
 
 [project.urls]
-Repository = "https://github.com/ryanjameskennedy/jasentool"
-Issues = "https://github.com/ryanjameskennedy/jasentool/issues"
-Changelog = "https://github.com/ryanjameskennedy/jasentool/CHANGELOG.md"
+Repository = "https://github.com/SMD-Bioinformatics-Lund/jasentool"
+Issues = "https://github.com/SMD-Bioinformatics-Lund/jasentool/issues"
+Changelog = "https://github.com/SMD-Bioinformatics-Lund/jasentool/blob/master/CHANGELOG.md"
 Documentation = "https://jasentool.readthedocs.io"
 
 [project.scripts]
@@ -64,9 +66,6 @@ include = ["jasentool*"]
 
 [tool.setuptools.package-data]
 jasentool = ["data/dbs/*.csv"]
-
-[tool.setuptools.data-files]
-"notebooks" = ["notebooks/*.ipynb"]
 
 [tool.setuptools.dynamic]
 version = {attr = "jasentool.__version__"}

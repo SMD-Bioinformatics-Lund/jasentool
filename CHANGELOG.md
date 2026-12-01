@@ -39,6 +39,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `rebuild-manifests` fills missing tool versions from the JASEN release in each sample's `analysis_meta.json`; `--jasen-version` now overrides it.
 - `rebuild-manifests` skips samples whose `<sample_id>_bonsai.yaml` is already in `--output-dir`; `--force` overwrites them.
 - `identify-missing --db-name`/`--db-collection` are renamed `--cgviz-db-name`/`--cgviz-db-collection` and default to `cgviz`/`sample`; the old names still work.
+- Packaging: setuptools is declared as the build backend instead of a runtime dependency, `wheel` is no longer a dependency, and the project URLs point to SMD-Bioinformatics-Lund/jasentool.
+
+### Removed
+
+- The unused `fohm.py` module, and the validation notebooks that were installed into the environment's `notebooks/` directory.
 
 ## [1.3.0]
 
