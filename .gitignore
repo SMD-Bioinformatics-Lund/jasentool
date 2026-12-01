@@ -17,7 +17,6 @@ dist/
 site/
 
 # Notebooks
-notebooks/
 *.ipynb_checkpoints/
 
 # IDE

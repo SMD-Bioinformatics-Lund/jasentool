@@ -17,12 +17,6 @@ class OptionsParser:
     def __init__(self, version):
         """Initiate OptionsParser class"""
         self.version = version
-        self._check_python()
-
-    def _check_python(self):
-        if sys.version_info.major < 3:
-            logger.error('Python 2 is no longer supported.')
-            sys.exit(1)
 
     def _traverse_input_dir(self, input_dir):
         return [os.path.join(input_dir, filename) for filename in os.listdir(input_dir) if filename.endswith("result.json")]
@@ -239,29 +233,3 @@ class OptionsParser:
         """Compare a TB run's tb-profiler results with Bonsai v2."""
         from jasentool.compare_results import CompareResults
         CompareResults(options).run()
-
-    def parse_options(self, options):
-        """Options parser"""
-        if options.subparser_name == 'find':
-            self.find(options)
-
-        elif options.subparser_name == 'validate-pipelines':
-            self.validate_pipelines(options)
-
-        elif options.subparser_name == 'identify-missing':
-            self.identify_missing(options)
-
-        elif options.subparser_name == 'transform-file-format':
-            self.transform_file_format(options)
-
-        elif options.subparser_name == 'reformat-csv':
-            self.reformat_csv(options)
-
-        elif options.subparser_name == 'converge-catalogues':
-            self.converge_catalogues(options)
-
-        elif options.subparser_name == 'post-align-qc':
-            self.post_align_qc(options)
-
-        elif options.subparser_name == 'count-reads':
-            self.count_reads(options)

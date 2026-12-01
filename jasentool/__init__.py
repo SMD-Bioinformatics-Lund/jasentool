@@ -12,5 +12,5 @@ __software_name__ = 'jasentool'
 __python_requires__ = '>=3.11'
 __status__ = 'Production'
 __title__ = 'jasentool'
-__url__ = 'https://github.com/ryanjameskennedy/jasentool.git'
+__url__ = 'https://github.com/SMD-Bioinformatics-Lund/jasentool.git'
 from jasentool.__version__ import VERSION as __version__

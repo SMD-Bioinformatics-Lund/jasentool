@@ -9,7 +9,6 @@ dependencies:
   - numpy>=1.24
   - pandas
   - matplotlib
-  - contourpy
   - seaborn
   - biopython
   - pysam>=0.22
