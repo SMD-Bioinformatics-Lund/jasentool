@@ -130,6 +130,10 @@ class RerunSoftware:
                                sample_id, self.options.input)
                 continue
             paths = {col: os.path.abspath(row[col]) for col in _PATH_COLUMNS if row.get(col)}
+            blank = [col for col in _INPUT_COLUMNS[self.tool] if col not in paths]
+            if blank:
+                logger.warning("%s: no %s, skipping", sample_id, ", ".join(blank))
+                continue
             absent = [path for path in paths.values() if not os.path.isfile(path)]
             if absent:
                 logger.warning("%s: input not found, skipping: %s", sample_id, ", ".join(absent))

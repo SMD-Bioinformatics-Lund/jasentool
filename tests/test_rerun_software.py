@@ -98,6 +98,22 @@ def test_chewbbaca_passes_through_its_exit_code(monkeypatch, tmp_path):
     assert result.exit_code == 3
 
 
+def test_rows_without_an_input_path_are_skipped(monkeypatch, tmp_path):
+    _install(monkeypatch, FakeTool())
+    a1 = _touch(tmp_path / "s1_mask.fasta")
+    masked = _csv(tmp_path / "masked.csv", [
+        {"sample_id": "s1", "masked_assembly_path": str(a1)},
+        {"sample_id": "s2", "masked_assembly_path": ""},
+    ])
+    schema = tmp_path / "schema"
+    schema.mkdir()
+
+    result = _invoke("--tool", "chewbbaca", "-i", masked, "-o", tmp_path / "out", "--db", schema)
+
+    assert result.exit_code == 0, result.output
+    assert (tmp_path / "out" / "batch_input.list").read_text().splitlines() == [str(a1)]
+
+
 @pytest.mark.parametrize("profile, organism", [
     ("escherichia_coli", "Escherichia"),
     ("staphylococcus_aureus", "Staphylococcus_aureus"),
