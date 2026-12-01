@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `format-cdm` accepts run metadata from JASEN 1.1.0–1.3.0 whose `release_life_cycle` is `diagnostic`, reading it as `production` like bonsai-prp 2.0.0.
 - `check-backup` no longer fails JASEN 0.8.0/0.9.0 samples for a missing ska index (first made in 1.0.0), E. coli samples from before 1.4.0 for a missing shigatyper result (they ran shigapass), or 1.2.0+ samples for a missing `<sample_id>_bonsai.yaml` (the manifest is `<sample_id>.yaml` from 1.2.0); 1.4.0+ samples are no longer expected to have `<sample_id>_result.json`.
 - `rebuild-manifests` uses the annotated delly VCF for TB manifests, as JASEN does, so the variant track is found under `--symlink-dir`.
 
