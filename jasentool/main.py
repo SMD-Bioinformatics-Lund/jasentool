@@ -72,6 +72,8 @@ class OptionsParser:
 
     def validate_pipelines(self, options):
         """Execute validation of old vs new pipeline results"""
+        import matplotlib
+        matplotlib.use("Agg")
         from jasentool.database import Database
         from jasentool.validate import Validate
         Database.initialize(options.db_name, uri=options.address)

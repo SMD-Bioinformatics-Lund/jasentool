@@ -1,5 +1,6 @@
 """Tests for the jasentool CLI."""
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -143,6 +144,27 @@ def test_cli_import_leaves_subcommand_dependencies_unloaded():
     result = subprocess.run([sys.executable, "-c", script],
                             capture_output=True, text=True, check=True)
     assert result.stdout.strip() == ""
+
+
+def test_validate_pipelines_plots_headlessly():
+    script = """
+import types
+import jasentool.database, jasentool.main
+jasentool.database.Database.initialize = lambda *args, **kwargs: None
+options = types.SimpleNamespace(db_name="", address="", db_collection="", input_file=["s.json"],
+                                input_dir=None, output_dir=None, output_file="out", prefix="",
+                                combined_output=False, generate_matrix=False)
+parser = jasentool.main.OptionsParser("test")
+try:
+    parser.validate_pipelines(options)
+except FileNotFoundError:
+    pass
+import matplotlib
+print(matplotlib.get_backend())
+"""
+    result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True,
+                            check=True, env={**os.environ, "MPLBACKEND": "svg"})
+    assert result.stdout.strip().splitlines()[-1].lower() == "agg"
 
 
 # ── missing required args exits non-zero ──────────────────────────────────────
