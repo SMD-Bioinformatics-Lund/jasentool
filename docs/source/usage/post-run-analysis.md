@@ -293,7 +293,7 @@ jasentool rebuild-manifests \
 
 ## convert-yaml
 
-Convert a `<sample_id>_bonsai.yaml` written by JASEN 1.1.0–1.2.0 into the manifest format that `create-yaml` writes, for uploading to Bonsai v3 with bonsai-prp 2.0.0. From 1.3.0, JASEN runs `create-yaml` itself, so those YAMLs need no conversion.
+Convert the Bonsai YAML written by JASEN 1.1.0–1.2.0 (`analysis_yaml/<sample_id>_bonsai.yaml` from 1.1.x, `analysis_yaml/<sample_id>.yaml` from 1.2.0) into the manifest format that `create-yaml` writes, for uploading to Bonsai v3 with bonsai-prp 2.0.0. From 1.3.0, JASEN runs `create-yaml` itself, so those YAMLs need no conversion.
 
 ```
 jasentool convert-yaml -i <YAML> -o <MANIFEST>
@@ -301,27 +301,34 @@ jasentool convert-yaml -i <YAML> -o <MANIFEST>
                        [--replace-prefix OLD=NEW ...] [--reference-genome-accession <ACCESSION>]
 ```
 
-The old YAML has one key per tool holding the path of its result. Each key is passed to `create-yaml` as the matching option (`postalnqc` as `--postalignqc` and `software_info` as `--database-info`), so the manifest is the one `create-yaml` writes for the same files. The BAM and VCF IGV tracks are kept; the tbdb BED tracks are left out, as in `rebuild-manifests`, because they are reference data rather than the sample's. The paths themselves are not changed unless `--replace-prefix` matches them, and a path that doesn't exist is reported with a warning.
+The old YAML has one key per tool holding the path of its result. Each key is passed to `create-yaml` as the matching option (`postalnqc` as `--postalignqc` and `software_info` as `--database-info`), so the manifest is the one `create-yaml` writes for the same files. The BAM and VCF IGV tracks are kept; the tbdb BED tracks are left out, as in `rebuild-manifests`, because they are reference data rather than the sample's. A ShigaPass result is left out with a warning, because bonsai-prp and `format-cdm` reject a manifest that has one. The paths themselves are not changed unless `--replace-prefix` matches them, and a path that doesn't exist is reported with a warning.
 
-The old YAML records no tool versions. They come from `--versions`, the run's `versions.yml`, with gaps filled from the JASEN release's versions; without `--versions`, the release's versions are used for every tool. The release is read from the `nextflow_run_info` file the YAML points to, or given with `--jasen-version`. With neither, the manifest has no tool versions.
+The old YAML records no tool versions. They come from `--versions`, the run's `versions.yml`, with gaps filled from the JASEN release's versions; without `--versions`, or if that file has no usable versions, the release's versions are used for every tool. The release is read from the `nextflow_run_info` file the YAML points to, or given with `--jasen-version`. A tool with no version from either source is an error, and so is an old YAML without `sample_id`, `sample_name`, `lims_id`, `groups` or `nextflow_run_info`: bonsai-prp and `format-cdm` require them, so no manifest is written.
 
 Unlike `rebuild-manifests`, `convert-yaml` doesn't check that the sample has every output its release made or look the sample up in Bonsai; it converts what the old YAML lists.
 
 | Argument | Required | Default | Description |
 |----------|----------|---------|-------------|
-| `-i`/`--input` | Yes | — | `<sample_id>_bonsai.yaml` from JASEN 1.1.0–1.2.0 |
-| `-o`/`--output` | Yes | — | Path for the converted manifest |
+| `-i`/`--input` | Yes | — | `analysis_yaml/<sample_id>_bonsai.yaml` from JASEN 1.1.x, or `analysis_yaml/<sample_id>.yaml` from 1.2.0 |
+| `-o`/`--output` | Yes | — | Path for the converted manifest; can't be the input file |
 | `--versions` | No | — | The run's `versions.yml` |
 | `--jasen-version` | No | from `nextflow_run_info` | JASEN release whose tool and database versions fill gaps |
-| `--replace-prefix` | No | — | `OLD=NEW`: rewrite paths under the `OLD` directory to sit under `NEW`, e.g. after the results moved to backup. Repeatable; the longest matching `OLD` wins |
+| `--replace-prefix` | No | — | `OLD=NEW`: rewrite paths under the `OLD` directory to sit under `NEW`, e.g. after the results moved to backup. Either can be `/`. Repeatable; the longest matching `OLD` wins |
 | `--reference-genome-accession` | No | — | Reference genome accession for IGV tracks, as for `create-yaml` |
 
 **Example**
 
 ```bash
+# JASEN 1.1.x
 jasentool convert-yaml \
-  -i S1_bonsai.yaml \
-  -o S1.yaml \
+  -i analysis_yaml/S1_bonsai.yaml \
+  -o converted/S1.yaml \
+  --replace-prefix /fs1/results/jasen=/backup/jasen
+
+# JASEN 1.2.0
+jasentool convert-yaml \
+  -i analysis_yaml/S1.yaml \
+  -o converted/S1.yaml \
   --replace-prefix /fs1/results/jasen=/backup/jasen
 ```
 

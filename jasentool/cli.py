@@ -376,9 +376,10 @@ def create_yaml_cmd(amrfinder, bam, bai, bracken, chewbbaca, database_info, emmt
 @cli.command('convert-yaml')
 @click.option('-i', '--input', 'input_file', required=True,
               type=click.Path(exists=True, dir_okay=False),
-              help='<sample_id>_bonsai.yaml written by JASEN 1.1.0-1.2.0')
+              help='analysis_yaml/<sample_id>_bonsai.yaml from JASEN 1.1.x, or '
+                   'analysis_yaml/<sample_id>.yaml from 1.2.0')
 @click.option('-o', '--output', required=True, type=click.Path(),
-              help='Path to the converted manifest')
+              help='Path to the converted manifest (not the input file)')
 @click.option('--versions', type=click.Path(exists=True, dir_okay=False), default=None,
               help="The run's versions.yml; without it, the JASEN release's tool versions are used")
 @click.option('--jasen-version', type=click.Choice(sorted(VERSIONS_FALLBACK)), default=None,

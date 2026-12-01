@@ -12,7 +12,12 @@ import types
 import yaml
 
 from jasentool.config import VERSIONS_FALLBACK
-from jasentool.create_yaml import _ANALYSIS_TOOLS, _UNSUPPORTED_FIELDS, CreateYaml
+from jasentool.create_yaml import (
+    _ANALYSIS_TOOLS,
+    _UNSUPPORTED_FIELDS,
+    _VERSION_KEY_MAP,
+    CreateYaml,
+)
 from jasentool.log import get_logger
 
 logger = get_logger(__name__)
@@ -25,6 +30,8 @@ _PATH_KEYS = (
        "ska_index", "sourmash_signature"]
 )
 _VALUE_KEYS = ["sample_id", "sample_name", "lims_id", "groups"]
+_REQUIRED_KEYS = _VALUE_KEYS + ["nextflow_run_info"]
+_UNPARSABLE_KEYS = ["shigapass"]
 _FALLBACK_PROCESS_KEY = "jasentool_version_fallback"
 
 
@@ -33,10 +40,10 @@ def parse_prefixes(values):
     prefixes = []
     for value in values or ():
         old, sep, new = value.partition("=")
-        old, new = old.strip().rstrip("/"), new.strip().rstrip("/")
+        old, new = old.strip(), new.strip()
         if not sep or not old or not new:
             raise ValueError(f"expected OLD=NEW, got {value!r}")
-        prefixes.append((old, new))
+        prefixes.append((old.rstrip("/"), new.rstrip("/")))
     return sorted(prefixes, key=lambda pair: len(pair[0]), reverse=True)
 
 
@@ -50,7 +57,7 @@ class ConvertYaml:
     def _rewrite(self, path):
         for old, new in self.prefixes:
             if path == old or path.startswith(old + "/"):
-                path = new + path[len(old):]
+                path = (new + path[len(old):]) or "/"
                 break
         if not os.path.exists(path):
             logger.warning("%s does not exist", path)
@@ -63,7 +70,7 @@ class ConvertYaml:
             raise ValueError(f"{self.options.input} is not a YAML mapping")
         if "analysis_result" in data:
             raise ValueError(f"{self.options.input} is already in the create-yaml format")
-        missing = [key for key in ("sample_id", "sample_name", "groups") if not data.get(key)]
+        missing = [key for key in _REQUIRED_KEYS if not data.get(key)]
         if missing:
             raise ValueError(f"{self.options.input} has no {', '.join(missing)}")
         return data
@@ -89,7 +96,9 @@ class ConvertYaml:
         ])
         for key, value in data.items():
             field = _RENAMED_KEYS.get(key, key)
-            if key == "igv_annotations":
+            if key in _UNPARSABLE_KEYS:
+                logger.warning("Leaving out %s; bonsai-prp and format-cdm reject it", key)
+            elif key == "igv_annotations":
                 fields.update(self._igv_fields(value))
             elif field == "database_info":
                 fields[field] = [self._rewrite(path) for path in value or []]
@@ -107,17 +116,28 @@ class ConvertYaml:
         fields["output"] = self.options.output
         return types.SimpleNamespace(**fields)
 
+    @staticmethod
+    def _require_versions(options, versions):
+        missing = [software for field, software, _ in _ANALYSIS_TOOLS
+                   if getattr(options, field)
+                   and not versions.get(_VERSION_KEY_MAP.get(software, software))]
+        if missing:
+            raise ValueError(f"no version found for {', '.join(dict.fromkeys(missing))}; "
+                             "pass --versions or --jasen-version")
+
     def run(self):
         """Convert the input YAML and write the manifest to the output path."""
+        if os.path.realpath(self.options.input) == os.path.realpath(self.options.output):
+            raise ValueError(f"{self.options.output} is the input file; choose another output")
         options = self._create_yaml_options(self._load())
-        if options.versions:
-            CreateYaml().run(options)
-            return
-        release = CreateYaml._jasen_release(options)  # pylint: disable=protected-access
-        fallback = VERSIONS_FALLBACK.get(release)
-        if not fallback:
-            logger.warning("No --versions and no known JASEN release; the manifest has no tool "
-                           "versions. Pass --versions or --jasen-version.")
+        # pylint: disable=protected-access
+        versions = CreateYaml._load_versions(options.versions) if options.versions else {}
+        if options.versions and not versions:
+            logger.warning("%s has no usable versions", options.versions)
+        release = CreateYaml._jasen_release(options)
+        fallback = VERSIONS_FALLBACK.get(release, {})
+        self._require_versions(options, {**fallback, **versions})
+        if versions or not fallback:
             CreateYaml().run(options)
             return
         logger.info("Using JASEN %s's tool versions", release)
