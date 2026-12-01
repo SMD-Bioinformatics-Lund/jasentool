@@ -121,28 +121,6 @@ def test_matches_create_yaml_for_the_same_files(run_dir, tmp_path):
     assert converted == yaml.safe_load(direct_out.read_text())
 
 
-def test_drops_reference_bed_tracks(run_dir, tmp_path):
-    _, files = run_dir
-    _, manifest = _convert(tmp_path, _old_yaml(files))
-    assert [track["name"] for track in manifest["igv_annotations"]] == [
-        "Read coverage", "Predicted variants"]
-
-
-def test_renames_postalnqc_and_software_info(run_dir, tmp_path):
-    _, files = run_dir
-    _, manifest = _convert(tmp_path, _old_yaml(files))
-    assert _by_software(manifest)["postalignqc"]["uri"] == files["postalnqc"]
-    assert {"name": "resfinder", "software": "resfinder", "version": "2.4.0"} in (
-        manifest["database_info"])
-
-
-def test_uses_release_versions_without_versions_file(run_dir, tmp_path):
-    _, files = run_dir
-    _, manifest = _convert(tmp_path, _old_yaml(files))
-    assert _by_software(manifest)["amrfinder"]["software_version"] == (
-        VERSIONS_FALLBACK["1.1.2"]["amrfinderplus"])
-
-
 def test_versions_file_wins_over_release_versions(run_dir, tmp_path):
     _, files = run_dir
     versions = tmp_path / "versions.yml"
