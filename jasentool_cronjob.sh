@@ -18,13 +18,14 @@
 #
 #   Ensure the CRONDIR environment variable is set in the cron environment,
 #   or update the default path in this script before deploying. BONSAI_YAML_DIR
-#   and MANIFEST_DIR default to /fs1/results/cron/jasen and $CRONDIR/manifests.
+#   and MANIFEST_DIR default to /fs1/results/cron/jasen and
+#   /data/bnf/dev/ryan/jobs/manifests.
 
 CURRENT_DATE=$(date +"%y%m%d")
 SEARCH_PATH="/fs2/seqdata/NovaSeq/*/pipeline/multi_microbiology.csv"
 CRONDIR="${CRONDIR:-/data/bnf/dev/ryan/jobs/cron}"
 BONSAI_YAML_DIR="${BONSAI_YAML_DIR:-/fs1/results/cron/jasen}"
-MANIFEST_DIR="${MANIFEST_DIR:-${CRONDIR}/manifests}"
+MANIFEST_DIR="${MANIFEST_DIR:-/data/bnf/dev/ryan/jobs/manifests}"
 
 cd $CRONDIR
 NEW_SAUREUS_CSV=$(find $SEARCH_PATH -type f -mmin -60 2>/dev/null)
