@@ -144,6 +144,36 @@ def test_rows_without_an_input_path_are_skipped(monkeypatch, tmp_path):
     assert (tmp_path / "out" / "batch_input.list").read_text().splitlines() == [str(a1)]
 
 
+def test_chewbbaca_profile_needs_a_profile_column(monkeypatch, tmp_path):
+    fake = _install(monkeypatch, FakeTool())
+    a1 = _touch(tmp_path / "s1_mask.fasta")
+    masked = _csv(tmp_path / "masked.csv", [{"sample_id": "s1", "masked_assembly_path": str(a1)}])
+    schema = tmp_path / "schema"
+    schema.mkdir()
+
+    result = _invoke("--tool", "chewbbaca", "-i", masked, "-o", tmp_path / "out", "--db", schema,
+                     "--profile", "escherichia_coli")
+
+    assert result.exit_code == 1
+    assert not fake.calls
+
+
+def test_only_the_tools_own_inputs_must_exist(monkeypatch, tmp_path):
+    fake = _install(monkeypatch, FakeTool())
+    a1 = _touch(tmp_path / "s1_mask.fasta")
+    masked = _csv(tmp_path / "masked.csv", [{
+        "sample_id": "s1", "masked_assembly_path": str(a1),
+        "assembly_path": str(tmp_path / "moved.fasta"), "read1": str(tmp_path / "moved.fastq.gz"),
+    }])
+    schema = tmp_path / "schema"
+    schema.mkdir()
+
+    result = _invoke("--tool", "chewbbaca", "-i", masked, "-o", tmp_path / "out", "--db", schema)
+
+    assert result.exit_code == 0, result.output
+    assert len(fake.calls) == 1
+
+
 @pytest.mark.parametrize("profile, organism", [
     ("escherichia_coli", "Escherichia"),
     ("staphylococcus_aureus", "Staphylococcus_aureus"),

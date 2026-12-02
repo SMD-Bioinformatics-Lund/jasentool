@@ -353,14 +353,14 @@ The JASEN samplesheet is the CSV you pass to JASEN (`id`, `platform`, `read1`, `
 
 The organism and species names follow JASEN: AMRFinderPlus gets `Escherichia` for *E. coli*, `Genus_species` for other two-word species and no `--organism` for `staphylococcus`, `streptococcus` and `klebsiella`; ResFinder gets the species name, or `Other` for `staphylococcus`, `streptococcus` and `streptococcus_pyogenes`.
 
-Per-sample tools run in `<output-dir>/work/<sample_id>/`, which is removed after a successful run. A failed sample keeps its work directory with the tool's log (`<tool>.log`), the run carries on with the other samples, and the command exits non-zero at the end. Samples whose input files are missing are skipped with a warning. chewBBACA's exit code is passed through.
+Per-sample tools run in `<output-dir>/work/<sample_id>/`, which is removed after a successful run. A failed sample keeps its work directory with the tool's log (`<tool>.log`), the run carries on with the other samples, and the command exits non-zero at the end. Samples whose input files are missing are skipped with a warning; only the columns the tool reads are checked. chewBBACA's exit code is passed through.
 
 | Argument | Required | Default | Description |
 |----------|----------|---------|-------------|
 | `--tool` | Yes | — | `amrfinder`, `chewbbaca`, `resfinder` or `shigatyper` |
 | `-i`/`--input` | Yes | — | Input CSV (see the table above). The sample id comes from `sample_id`, or `id` in a samplesheet |
 | `-o`/`--output-dir` | Yes | — | Directory for the results |
-| `--profile` | amrfinder, resfinder | — | JASEN profile, e.g. `escherichia_coli`. Sets the organism/species. When the CSV has a `profile` column, only matching rows are run |
+| `--profile` | amrfinder, resfinder | — | JASEN profile, e.g. `escherichia_coli`. Sets the organism/species. When the CSV has a `profile` column, only matching rows are run; for chewbbaca, which uses it only to pick rows, the CSV must have one |
 | `--db` | chewbbaca, resfinder | — | chewbbaca: schema directory; amrfinder: database directory (optional, AMRFinderPlus's default otherwise); resfinder: ResFinder database |
 | `--pointfinder-db` | resfinder | — | PointFinder database |
 | `--training-file` | No | — | chewbbaca: Prodigal training file (`--ptf`) |
