@@ -26,12 +26,12 @@ _RENAMED_KEYS = {"postalnqc": "postalignqc", "software_info": "database_info"}
 _PATH_KEYS = (
     [field for field, _, _ in _ANALYSIS_TOOLS]
     + _UNSUPPORTED_FIELDS
-    + ["nextflow_run_info", "ref_genome_sequence", "ref_genome_annotation",
-       "ska_index", "sourmash_signature"]
+    + ["nextflow_run_info", "ska_index", "sourmash_signature"]
 )
 _VALUE_KEYS = ["sample_id", "sample_name", "lims_id", "groups"]
 _REQUIRED_KEYS = _VALUE_KEYS + ["nextflow_run_info"]
 _UNPARSABLE_KEYS = ["shigapass"]
+_UNUSED_KEYS = ["ref_genome_sequence", "ref_genome_annotation"]
 _FALLBACK_PROCESS_KEY = "jasentool_version_fallback"
 
 
@@ -98,6 +98,8 @@ class ConvertYaml:
             field = _RENAMED_KEYS.get(key, key)
             if key in _UNPARSABLE_KEYS:
                 logger.warning("Leaving out %s; bonsai-prp and format-cdm reject it", key)
+            elif key in _UNUSED_KEYS:
+                logger.info("Leaving out %s; Bonsai does not use it", key)
             elif key == "igv_annotations":
                 fields.update(self._igv_fields(value))
             elif field == "database_info":
