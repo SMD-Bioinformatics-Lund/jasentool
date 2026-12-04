@@ -215,6 +215,24 @@ def test_leaves_out_the_reference_genome_files(run_dir, tmp_path):
     assert manifest == without
 
 
+def test_reference_accession_comes_from_the_fasta_name(run_dir, tmp_path):
+    root, files = run_dir
+    fasta = _touch(root / "assets" / "genomes" / "staphylococcus_aureus" / "GCF_000012045.1.fasta")
+    result, manifest = _convert(tmp_path, _old_yaml(files, ref_genome_sequence=fasta))
+    assert result.exit_code == 0, result.output
+    assert manifest["reference_genome_accession"] == "GCF_000012045.1"
+    assert "ref_genome_sequence" not in manifest
+
+
+def test_reference_accession_option_wins_over_the_fasta_name(run_dir, tmp_path):
+    root, files = run_dir
+    fasta = _touch(root / "genomes" / "GCF_000012045.1.fasta")
+    result, manifest = _convert(tmp_path, _old_yaml(files, ref_genome_sequence=fasta),
+                                "--reference-genome-accession", "GCF_000005845.2")
+    assert result.exit_code == 0, result.output
+    assert manifest["reference_genome_accession"] == "GCF_000005845.2"
+
+
 def test_kraken_key_is_the_bracken_result(run_dir, tmp_path):
     root, files = run_dir
     bracken = _touch(root / "kraken" / "S1_bracken.out")

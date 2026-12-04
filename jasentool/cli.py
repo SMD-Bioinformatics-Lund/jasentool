@@ -389,7 +389,8 @@ def create_yaml_cmd(amrfinder, bam, bai, bracken, chewbbaca, database_info, emmt
 @click.option('--replace-prefix', multiple=True, metavar='OLD=NEW', callback=_parse_prefixes,
               help='Rewrite paths starting with OLD to start with NEW (repeatable)')
 @click.option('--reference-genome-accession', default=None,
-              help='Reference genome accession (e.g. NC_002951.2) for IGV tracks')
+              help="Reference genome assembly accession (e.g. GCF_000012045.1) for IGV tracks "
+                   "(default: from the name of the YAML's ref_genome_sequence)")
 def convert_yaml_cmd(input_file, output, versions, jasen_version, replace_prefix,
                      reference_genome_accession):
     """Convert a JASEN 1.1.x/1.2.0 Bonsai YAML into the create-yaml manifest format."""
