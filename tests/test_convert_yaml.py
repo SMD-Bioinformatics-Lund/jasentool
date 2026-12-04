@@ -215,6 +215,17 @@ def test_leaves_out_the_reference_genome_files(run_dir, tmp_path):
     assert manifest == without
 
 
+def test_kraken_key_is_the_bracken_result(run_dir, tmp_path):
+    root, files = run_dir
+    bracken = _touch(root / "kraken" / "S1_bracken.out")
+    result, manifest = _convert(tmp_path, _old_yaml(files, kraken=bracken))
+    assert result.exit_code == 0, result.output
+    results = _by_software(manifest)
+    assert "kraken" not in results
+    assert results["bracken"]["uri"] == bracken
+    assert results["bracken"]["software_version"] == VERSIONS_FALLBACK["1.1.2"]["bracken"]
+
+
 def test_manifest_is_accepted_by_format_cdm(run_dir, tmp_path):
     root, files = run_dir
     run_info = open(files["nextflow_run_info"], encoding="utf-8").read()

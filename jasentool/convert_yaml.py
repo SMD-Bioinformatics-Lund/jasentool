@@ -22,7 +22,9 @@ from jasentool.log import get_logger
 
 logger = get_logger(__name__)
 
-_RENAMED_KEYS = {"postalnqc": "postalignqc", "software_info": "database_info"}
+_RENAMED_KEYS = {
+    "kraken": "bracken", "postalnqc": "postalignqc", "software_info": "database_info",
+}
 _PATH_KEYS = (
     [field for field, _, _ in _ANALYSIS_TOOLS]
     + _UNSUPPORTED_FIELDS
