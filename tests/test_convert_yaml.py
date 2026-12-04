@@ -203,6 +203,18 @@ def test_leaves_out_shigapass(run_dir, tmp_path):
     assert "amrfinder" in _by_software(manifest)
 
 
+def test_leaves_out_the_reference_genome_files(run_dir, tmp_path):
+    root, files = run_dir
+    data = _old_yaml(files, ref_genome_sequence=_touch(root / "ref" / "genome.fasta"),
+                     ref_genome_annotation=_touch(root / "ref" / "genome.gff"))
+    result, manifest = _convert(tmp_path, data)
+    assert result.exit_code == 0, result.output
+    assert "ref_genome_sequence" not in manifest
+    assert "ref_genome_annotation" not in manifest
+    _, without = _convert(tmp_path, _old_yaml(files))
+    assert manifest == without
+
+
 def test_manifest_is_accepted_by_format_cdm(run_dir, tmp_path):
     root, files = run_dir
     run_info = open(files["nextflow_run_info"], encoding="utf-8").read()
