@@ -9,10 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `convert-yaml` converts the Bonsai YAML from JASEN 1.1.0–1.2.0 into the `create-yaml` manifest format, leaving out the tbdb BED tracks and ShigaPass results. Tool versions come from `--versions` or the JASEN release (from the YAML's `nextflow_run_info`, or `--jasen-version`), and `--replace-prefix OLD=NEW` rewrites paths for results that have moved. It fails if a field or tool version that bonsai-prp and `format-cdm` require is missing.
+- `convert-yaml` converts the Bonsai YAML from JASEN 1.1.0–1.2.0 into the `create-yaml` manifest format, filing the `kraken` key (Bracken's `_bracken.out`) as a `bracken` result and leaving out the tbdb BED tracks, ShigaPass results and the reference genome files (`ref_genome_sequence`, `ref_genome_annotation`), which Bonsai doesn't use. The reference genome's assembly accession (`reference_genome_accession`) is taken from the FASTA's name, e.g. `GCF_000012045.1.fasta`, unless `--reference-genome-accession` is given. Tool versions come from `--versions` or the JASEN release (from the YAML's `nextflow_run_info`, or `--jasen-version`), and `--replace-prefix OLD=NEW` rewrites paths for results that have moved. It fails if a field or tool version that bonsai-prp and `format-cdm` require is missing.
+- `jasentool_cronjob.sh` converts each new `<sample_id>_bonsai.yaml.done` under `/fs1/results/cron/jasen/<assay>/` (`BONSAI_YAML_DIR`) with `convert-yaml`, filling tool versions from the sample's JASEN release, and writes the manifest to `/data/bnf/dev/ryan/jobs/manifests/<assay>/<sample_id>.yaml` (`MANIFEST_DIR`).
 - `compare-results` compares a JASEN TB run's tb-profiler results with a Bonsai v2 (2.1.x) database: lineage, number of variants, which variants are called and the tbdb database, written to `<prefix>_summary.csv` and `<prefix>_differences.csv`.
 - `compare-distances` writes `*_schema_summary.tsv` with each file's sample and loci counts, and lists sample pairs whose distances differ by at least `--large-diff` (default 200) in `*_large_diffs.tsv`, counted per sample in `*_per_sample_diff.tsv`, to spot samples run on the wrong reads.
-- `rerun-software --tool {chewbbaca,amrfinder,resfinder,shigatyper}` re-runs a JASEN tool on backed-up inputs with JASEN's arguments and output names. It replaces `rerun-chewbbaca`, which is removed; use `rerun-software --tool chewbbaca` (`--masked-assemblies` is now `-i`, `--schema-dir` is `--db`, `--chewie-bin` is `--bin` and `--profile-filter` is `--profile`).
+- `rerun-software --tool {chewbbaca,amrfinder,resfinder,shigatyper}` re-runs a JASEN tool on backed-up inputs with JASEN's arguments and output names. It replaces `rerun-chewbbaca`, which remains as a hidden alias for `rerun-software --tool chewbbaca` (`--masked-assemblies` is now `-i`, `--schema-dir` is `--db`, `--chewie-bin` is `--bin` and `--profile-filter` is `--profile`). Unlike in 1.3.0, its CSV needs a `sample_id` or `id` column, a sample listed twice is run once, on its first row, and an assembly listed for two samples isn't de-duplicated.
 - `check-backup` writes `<stem>_assemblies.csv`, listing each sample's unmasked assembly for `rerun-software --tool amrfinder`.
 - `identify-missing --compare-bonsai` compares cgviz QC-approved samples with a Bonsai database (`--bonsai-db-name`, default `bonsai`), listing approved samples missing from Bonsai or present only from another sequencing run, and Bonsai samples from the wrong run, not approved, or not in cgviz.
 - `identify-missing --cgviz-address` sets the cgviz MongoDB host.
@@ -39,6 +40,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `rebuild-manifests` fills missing tool versions from the JASEN release in each sample's `analysis_meta.json`; `--jasen-version` now overrides it.
 - `rebuild-manifests` skips samples whose `<sample_id>_bonsai.yaml` is already in `--output-dir`; `--force` overwrites them.
 - `identify-missing --db-name`/`--db-collection` are renamed `--cgviz-db-name`/`--cgviz-db-collection` and default to `cgviz`/`sample`; the old names still work.
+- Packaging: setuptools is declared as the build backend instead of a runtime dependency, `wheel` is no longer a dependency, and the project URLs point to SMD-Bioinformatics-Lund/jasentool.
+
+### Removed
+
+- The unused `fohm.py` module, and the validation notebooks that were installed into the environment's `notebooks/` directory.
 
 ## [1.3.0]
 

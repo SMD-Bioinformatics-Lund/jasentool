@@ -39,7 +39,12 @@ _INPUT_COLUMNS = {
     "resfinder": ["read1"],
     "shigatyper": ["read1"],
 }
-_PATH_COLUMNS = ["assembly_path", "masked_assembly_path", "read1", "read2"]
+_PATH_COLUMNS = {
+    "amrfinder": ["assembly_path"],
+    "chewbbaca": ["masked_assembly_path"],
+    "resfinder": ["read1", "read2"],
+    "shigatyper": ["read1", "read2"],
+}
 
 
 def _jasen_species(profile):
@@ -112,6 +117,9 @@ class RerunSoftware:
             if missing:
                 logger.error("%s has no %s column(s)", self.options.input, ", ".join(missing))
                 sys.exit(1)
+            if self.tool == "chewbbaca" and self.options.profile and "profile" not in fields:
+                logger.error("%s has no profile column to filter by --profile", self.options.input)
+                sys.exit(1)
             rows = list(reader)
 
         if self.options.profile and "profile" in fields:
@@ -129,7 +137,12 @@ class RerunSoftware:
                 logger.warning("Duplicate sample %s in %s; using its first row",
                                sample_id, self.options.input)
                 continue
-            paths = {col: os.path.abspath(row[col]) for col in _PATH_COLUMNS if row.get(col)}
+            paths = {col: os.path.abspath(row[col]) for col in _PATH_COLUMNS[self.tool]
+                     if row.get(col)}
+            blank = [col for col in _INPUT_COLUMNS[self.tool] if col not in paths]
+            if blank:
+                logger.warning("%s: no %s, skipping", sample_id, ", ".join(blank))
+                continue
             absent = [path for path in paths.values() if not os.path.isfile(path)]
             if absent:
                 logger.warning("%s: input not found, skipping: %s", sample_id, ", ".join(absent))

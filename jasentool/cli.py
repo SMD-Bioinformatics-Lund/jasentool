@@ -1,6 +1,7 @@
 """Command line interface module"""
 # pylint: disable=too-many-arguments,too-many-positional-arguments
 
+import shlex
 import types
 import logging
 from pathlib import Path
@@ -388,7 +389,8 @@ def create_yaml_cmd(amrfinder, bam, bai, bracken, chewbbaca, database_info, emmt
 @click.option('--replace-prefix', multiple=True, metavar='OLD=NEW', callback=_parse_prefixes,
               help='Rewrite paths starting with OLD to start with NEW (repeatable)')
 @click.option('--reference-genome-accession', default=None,
-              help='Reference genome accession (e.g. NC_002951.2) for IGV tracks')
+              help="Reference genome assembly accession (e.g. GCF_000012045.1) for IGV tracks "
+                   "(default: from the name of the YAML's ref_genome_sequence)")
 def convert_yaml_cmd(input_file, output, versions, jasen_version, replace_prefix,
                      reference_genome_accession):
     """Convert a JASEN 1.1.x/1.2.0 Bonsai YAML into the create-yaml manifest format."""
@@ -618,6 +620,30 @@ def rerun_software_cmd(tool, input_csv, output_dir, profile, db, pointfinder_db,
             raise click.UsageError(f"--tool {tool} requires {flag}")
     if jobs > 1 and tool == "chewbbaca":
         raise click.UsageError("--jobs is not used by --tool chewbbaca, which runs as one batch")
+    _parser().rerun_software(options)
+
+
+@cli.command('rerun-chewbbaca', hidden=True)
+@click.option('--masked-assemblies', required=True, type=click.Path())
+@click.option('--schema-dir', required=True, type=click.Path())
+@click.option('--output-dir', required=True, type=click.Path())
+@click.option('--training-file', default=None, type=click.Path())
+@click.option('--cpus', default=4, show_default=True, type=int)
+@click.option('--chewie-bin', default='chewie', show_default=True)
+@click.option('--singularity-image', default=None, type=click.Path())
+@click.option('--singularity-bind', default=None)
+@click.option('--profile-filter', default=None)
+def rerun_chewbbaca_cmd(masked_assemblies, schema_dir, output_dir, training_file,
+                        cpus, chewie_bin, singularity_image, singularity_bind,
+                        profile_filter):
+    """Old name for `rerun-software --tool chewbbaca`."""
+    _init_logging()
+    options = types.SimpleNamespace(
+        tool="chewbbaca", input=masked_assemblies, output_dir=output_dir,
+        profile=profile_filter, db=schema_dir, pointfinder_db=None,
+        training_file=training_file, cpus=cpus, jobs=1, bin=shlex.quote(chewie_bin),
+        singularity_image=singularity_image, singularity_bind=singularity_bind,
+    )
     _parser().rerun_software(options)
 
 

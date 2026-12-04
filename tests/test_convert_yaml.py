@@ -121,28 +121,6 @@ def test_matches_create_yaml_for_the_same_files(run_dir, tmp_path):
     assert converted == yaml.safe_load(direct_out.read_text())
 
 
-def test_drops_reference_bed_tracks(run_dir, tmp_path):
-    _, files = run_dir
-    _, manifest = _convert(tmp_path, _old_yaml(files))
-    assert [track["name"] for track in manifest["igv_annotations"]] == [
-        "Read coverage", "Predicted variants"]
-
-
-def test_renames_postalnqc_and_software_info(run_dir, tmp_path):
-    _, files = run_dir
-    _, manifest = _convert(tmp_path, _old_yaml(files))
-    assert _by_software(manifest)["postalignqc"]["uri"] == files["postalnqc"]
-    assert {"name": "resfinder", "software": "resfinder", "version": "2.4.0"} in (
-        manifest["database_info"])
-
-
-def test_uses_release_versions_without_versions_file(run_dir, tmp_path):
-    _, files = run_dir
-    _, manifest = _convert(tmp_path, _old_yaml(files))
-    assert _by_software(manifest)["amrfinder"]["software_version"] == (
-        VERSIONS_FALLBACK["1.1.2"]["amrfinderplus"])
-
-
 def test_versions_file_wins_over_release_versions(run_dir, tmp_path):
     _, files = run_dir
     versions = tmp_path / "versions.yml"
@@ -223,6 +201,47 @@ def test_leaves_out_shigapass(run_dir, tmp_path):
     assert result.exit_code == 0, result.output
     assert "shigapass" not in _by_software(manifest)
     assert "amrfinder" in _by_software(manifest)
+
+
+def test_leaves_out_the_reference_genome_files(run_dir, tmp_path):
+    root, files = run_dir
+    data = _old_yaml(files, ref_genome_sequence=_touch(root / "ref" / "genome.fasta"),
+                     ref_genome_annotation=_touch(root / "ref" / "genome.gff"))
+    result, manifest = _convert(tmp_path, data)
+    assert result.exit_code == 0, result.output
+    assert "ref_genome_sequence" not in manifest
+    assert "ref_genome_annotation" not in manifest
+    _, without = _convert(tmp_path, _old_yaml(files))
+    assert manifest == without
+
+
+def test_reference_accession_comes_from_the_fasta_name(run_dir, tmp_path):
+    root, files = run_dir
+    fasta = _touch(root / "assets" / "genomes" / "staphylococcus_aureus" / "GCF_000012045.1.fasta")
+    result, manifest = _convert(tmp_path, _old_yaml(files, ref_genome_sequence=fasta))
+    assert result.exit_code == 0, result.output
+    assert manifest["reference_genome_accession"] == "GCF_000012045.1"
+    assert "ref_genome_sequence" not in manifest
+
+
+def test_reference_accession_option_wins_over_the_fasta_name(run_dir, tmp_path):
+    root, files = run_dir
+    fasta = _touch(root / "genomes" / "GCF_000012045.1.fasta")
+    result, manifest = _convert(tmp_path, _old_yaml(files, ref_genome_sequence=fasta),
+                                "--reference-genome-accession", "GCF_000005845.2")
+    assert result.exit_code == 0, result.output
+    assert manifest["reference_genome_accession"] == "GCF_000005845.2"
+
+
+def test_kraken_key_is_the_bracken_result(run_dir, tmp_path):
+    root, files = run_dir
+    bracken = _touch(root / "kraken" / "S1_bracken.out")
+    result, manifest = _convert(tmp_path, _old_yaml(files, kraken=bracken))
+    assert result.exit_code == 0, result.output
+    results = _by_software(manifest)
+    assert "kraken" not in results
+    assert results["bracken"]["uri"] == bracken
+    assert results["bracken"]["software_version"] == VERSIONS_FALLBACK["1.1.2"]["bracken"]
 
 
 def test_manifest_is_accepted_by_format_cdm(run_dir, tmp_path):

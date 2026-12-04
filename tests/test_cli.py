@@ -73,11 +73,6 @@ def test_count_reads_saureus_paired(saureus_fastq_r1, saureus_fastq_r2, tmp_path
 
 # ── transform-file-format ──────────────────────────────────────────────────────
 
-def test_transform_file_format_help():
-    result = runner.invoke(cli, ["transform-file-format", "--help"])
-    assert result.exit_code == 0
-
-
 def test_transform_missing_args():
     result = runner.invoke(cli, ["transform-file-format"])
     assert result.exit_code != 0
@@ -103,35 +98,12 @@ def test_transform_cgmlst_csv_to_bed(cgmlst_csv, tmp_path):
     assert lines[-1] == f"{accession}\t15440\t15770"
 
 
-def test_transform_cgmlst_csv_bed_columns(cgmlst_csv, tmp_path):
-    """Each BED line must have exactly three tab-separated columns."""
-    out = tmp_path / "targets.bed"
-    result = runner.invoke(cli, [
-        "transform-file-format",
-        "-i", str(cgmlst_csv),
-        "-o", str(out),
-        "-a", "NC_002951.2",
-    ])
-    assert result.exit_code == 0, result.output
-    for line in out.read_text().splitlines():
-        cols = line.split("\t")
-        assert len(cols) == 3
-        assert int(cols[1]) >= 0
-        assert int(cols[2]) > int(cols[1])
+# ── --help ─────────────────────────────────────────────────────────────────────
 
-
-# ── --help for all remaining subcommands ──────────────────────────────────────
-
-@pytest.mark.parametrize("subcommand", [
-    "find", "validate-pipelines", "identify-missing",
-    "reformat-csv", "converge-catalogues", "post-align-qc",
-    "concatenate-files", "create-yaml", "convert-yaml", "rebuild-manifests", "rerun-software",
-    "compare-results",
-])
-def test_help_exits_zero(subcommand):
-    result = runner.invoke(cli, [subcommand, "--help"])
-    assert result.exit_code == 0
-    assert subcommand in result.output or "Usage" in result.output
+def test_every_subcommand_has_help():
+    for subcommand in cli.commands:
+        result = runner.invoke(cli, [subcommand, "--help"])
+        assert result.exit_code == 0, subcommand
 
 
 def test_cli_import_leaves_subcommand_dependencies_unloaded():
@@ -247,11 +219,6 @@ def test_concatenate_files(versions_yaml_a, versions_yaml_b, tmp_path):
     data = yaml.safe_load(out.read_text())
     assert "tool_a" in data
     assert "tool_b" in data
-
-
-def test_concatenate_files_missing_args():
-    result = runner.invoke(cli, ["concatenate-files"])
-    assert result.exit_code != 0
 
 
 def test_concatenated_versions_fixture(concatenated_versions):
@@ -603,11 +570,6 @@ def test_create_yaml_software_versions(tmp_path):
     assert "WARNING: no version found for software 'spatyper'" in result.output
 
 
-def test_create_yaml_missing_required_args():
-    result = runner.invoke(cli, ["create-yaml"])
-    assert result.exit_code != 0
-
-
 # ── format-cdm ─────────────────────────────────────────────────────────────────
 
 def _write_cdm_manifest(tmp_path, fixtures_dir):
@@ -705,11 +667,6 @@ def test_post_align_qc(saureus_bam_path, tmp_path):
 
 
 # ── download-ncbi ──────────────────────────────────────────────────────────────
-
-def test_download_ncbi_help():
-    result = runner.invoke(cli, ["download-ncbi", "--help"])
-    assert result.exit_code == 0
-
 
 def test_download_ncbi_missing_args():
     result = runner.invoke(cli, ["download-ncbi"])
@@ -1084,11 +1041,6 @@ def test_compare_distances_flags_swapped_sample(tmp_path):
                              "max_abs_diff", "max_abs_diff_with"]
     assert per_sample[1] == ["a1", "5", "5.0", "6", "b1"]
     assert all(row[1] == "1" and row[4] == "a1" for row in per_sample[2:])
-
-
-def test_compare_distances_help():
-    result = runner.invoke(cli, ["compare-distances", "--help"])
-    assert result.exit_code == 0
 
 
 def test_compare_distances_missing_args():

@@ -210,9 +210,9 @@ Either way, the analysis-result files are located with the same per-profile outp
 
 **Required outputs.** A sample fails, and gets no manifest or versions file, when it lacks a required manifest input that its JASEN release made. Required outputs and the releases that made them are the ones `check-backup` uses (see [check-backup](#check-backup)). Only outputs that go into the manifest count, plus the run metadata; required outputs the manifest doesn't use, such as the old manifest or `mask_polymorph`, don't. The release comes from `--jasen-version` if given, else the sample's `analysis_meta.json`; with neither, only outputs every release made are required. The manifest has one `vcf` slot, so the profile's VCF sources count as one requirement that any of them meets. Optional outputs (species-specific typing, kraken/bracken) are left out of the manifest when missing, as before. Each failed sample is logged with the outputs it lacks and listed in `rebuild_manifests_failed.csv` (see **Outputs**), and the other samples are still rebuilt.
 
-**Run metadata (`nextflow_run_info` and `lims_id`).** JASEN's `save_analysis_metadata` step writes `<backup-dir>/<species>/analysis_metadata/<sample_id>_analysis_meta.json`. It holds the run info (`pipeline`, `version`, `commit`, `release_life_cycle`, `command`, `analysis_profile`, `sequencing_run`, and so on) as well as `lims_id` and `sample_name`. rebuild-manifests reads `lims_id` from it (and `sample_name` in `--no-bonsai` mode), then writes a copy into the output directory as `<sample_id>_analysis_meta.json` and points the manifest's `nextflow_run_info` at that copy. bonsai-prp requires all of these. When Bonsai has a `lims_id` or `sample_name`, that value wins and the metadata only fills the gap. If the file is missing or can't be read as JSON, the sample fails (see **Required outputs**). This is the same file `format-cdm` parses, via `jasentool/cdm/loader.py`.
+**Run metadata (`nextflow_run_info` and `lims_id`).** JASEN's `save_analysis_metadata` step writes `<backup-dir>/<species>/analysis_metadata/<sample_id>_analysis_meta.json`. It holds the run info (`pipeline`, `version`, `commit`, `release_life_cycle`, `command`, `analysis_profile`, `sequencing_run`, and so on) as well as `lims_id` and `sample_name`. rebuild-manifests reads `lims_id` from it (and `sample_name` in `--no-bonsai` mode), and points the manifest's `nextflow_run_info` at the file itself (absolute path), which is neither copied nor changed. bonsai-prp requires all of these. When Bonsai has a `lims_id` or `sample_name`, that value wins and the metadata only fills the gap. If the file is missing or can't be read as JSON, the sample fails (see **Required outputs**). This is the same file `format-cdm` parses, via `jasentool/cdm/loader.py`.
 
-The copy is also where `release_life_cycle` values bonsai-prp doesn't accept are normalized: `diagnostic` is rewritten to `production`. The original file in the backup tree is left as it is.
+JASEN 1.1.0–1.3.0 record `diagnostic` as the default `release_life_cycle`; bonsai-prp 2.0.0 reads it as `production`.
 
 **Reference genome.** The manifest's `reference_genome_accession` is the **assembly** accession of the reference the sample was aligned against (e.g. `GCF_000012045.1` for *S. aureus*). It must match a reference genome registered in Bonsai, which stores the corresponding chromosome/plasmid accessions (e.g. `NC_002951.2`) itself and uses them to build IGV loci — so the manifest no longer needs to carry a contig accession. Supply it per run with `--reference-genome-accession`; with no flag the field is left off the manifest and the sample simply has no genome browser. `create-yaml` takes the same option.
 
@@ -268,7 +268,6 @@ jasentool rebuild-manifests --profile <PROFILE> --backup-dir <DIR>
 **Outputs** (per sample, in `--output-dir`). A sample whose `<sample_id>_bonsai.yaml` is already there is skipped, and none of its files are touched, unless `--force` is given, so an interrupted run can be resumed by running it again.
 
 - **`<sample_id>_versions.yml`** — the merged per-process versions file, including any `--jasen-version` fallback fills. Omitted only when neither the tree nor the fallback produced a version for the sample.
-- **`<sample_id>_analysis_meta.json`** — a copy of the run metadata with `release_life_cycle` normalized, referenced by the manifest's `nextflow_run_info`. Written only when the backup tree has a metadata file for the sample.
 - **`<sample_id>_bonsai.yaml`** — the rebuilt manifest. Written only when the sample has all its required outputs; missing optional outputs are just left out, the same way `create-yaml` handles missing inputs.
 - **`rebuild_manifests_failed.csv`** — one row per required output missing from a failed sample: `sample_id, sample_name, missing_output, expected_path`. `expected_path` is where the file was looked for (under `--symlink-dir` for the five files read from there); alternatives are joined with `|` for multiple extensions and ` or ` for the VCF sources. Written on every run, header-only when no sample fails, and covers only the samples processed in that run.
 
@@ -301,7 +300,7 @@ jasentool convert-yaml -i <YAML> -o <MANIFEST>
                        [--replace-prefix OLD=NEW ...] [--reference-genome-accession <ACCESSION>]
 ```
 
-The old YAML has one key per tool holding the path of its result. Each key is passed to `create-yaml` as the matching option (`postalnqc` as `--postalignqc` and `software_info` as `--database-info`), so the manifest is the one `create-yaml` writes for the same files. The BAM and VCF IGV tracks are kept; the tbdb BED tracks are left out, as in `rebuild-manifests`, because they are reference data rather than the sample's. A ShigaPass result is left out with a warning, because bonsai-prp and `format-cdm` reject a manifest that has one. The paths themselves are not changed unless `--replace-prefix` matches them, and a path that doesn't exist is reported with a warning.
+The old YAML has one key per tool holding the path of its result. Each key is passed to `create-yaml` as the matching option (`postalnqc` as `--postalignqc`, `software_info` as `--database-info`, and `kraken`, which holds Bracken's `_bracken.out`, as `--bracken`), so the manifest is the one `create-yaml` writes for the same files. The BAM and VCF IGV tracks are kept; the tbdb BED tracks are left out, as in `rebuild-manifests`, because they are reference data rather than the sample's. A ShigaPass result is left out with a warning, because bonsai-prp and `format-cdm` reject a manifest that has one. The reference genome files (`ref_genome_sequence` and `ref_genome_annotation`) are left out too, because Bonsai doesn't use them. Bonsai needs the reference genome's assembly accession instead, which JASEN named the FASTA after, so `ref_genome_sequence: .../GCF_000012045.1.fasta` becomes `reference_genome_accession: GCF_000012045.1`. `--reference-genome-accession` overrides it, and a FASTA whose name doesn't start with an accession is reported with a warning. The paths themselves are not changed unless `--replace-prefix` matches them, and a path that doesn't exist is reported with a warning.
 
 The old YAML records no tool versions. They come from `--versions`, the run's `versions.yml`, with gaps filled from the JASEN release's versions; without `--versions`, or if that file has no usable versions, the release's versions are used for every tool. The release is read from the `nextflow_run_info` file the YAML points to, or given with `--jasen-version`. A tool with no version from either source is an error, and so is an old YAML without `sample_id`, `sample_name`, `lims_id`, `groups` or `nextflow_run_info`: bonsai-prp and `format-cdm` require them, so no manifest is written.
 
@@ -354,14 +353,14 @@ The JASEN samplesheet is the CSV you pass to JASEN (`id`, `platform`, `read1`, `
 
 The organism and species names follow JASEN: AMRFinderPlus gets `Escherichia` for *E. coli*, `Genus_species` for other two-word species and no `--organism` for `staphylococcus`, `streptococcus` and `klebsiella`; ResFinder gets the species name, or `Other` for `staphylococcus`, `streptococcus` and `streptococcus_pyogenes`.
 
-Per-sample tools run in `<output-dir>/work/<sample_id>/`, which is removed after a successful run. A failed sample keeps its work directory with the tool's log (`<tool>.log`), the run carries on with the other samples, and the command exits non-zero at the end. Samples whose input files are missing are skipped with a warning. chewBBACA's exit code is passed through.
+Per-sample tools run in `<output-dir>/work/<sample_id>/`, which is removed after a successful run. A failed sample keeps its work directory with the tool's log (`<tool>.log`), the run carries on with the other samples, and the command exits non-zero at the end. Samples whose input files are missing are skipped with a warning; only the columns the tool reads are checked. chewBBACA's exit code is passed through.
 
 | Argument | Required | Default | Description |
 |----------|----------|---------|-------------|
 | `--tool` | Yes | — | `amrfinder`, `chewbbaca`, `resfinder` or `shigatyper` |
 | `-i`/`--input` | Yes | — | Input CSV (see the table above). The sample id comes from `sample_id`, or `id` in a samplesheet |
 | `-o`/`--output-dir` | Yes | — | Directory for the results |
-| `--profile` | amrfinder, resfinder | — | JASEN profile, e.g. `escherichia_coli`. Sets the organism/species. When the CSV has a `profile` column, only matching rows are run |
+| `--profile` | amrfinder, resfinder | — | JASEN profile, e.g. `escherichia_coli`. Sets the organism/species. When the CSV has a `profile` column, only matching rows are run; for chewbbaca, which uses it only to pick rows, the CSV must have one |
 | `--db` | chewbbaca, resfinder | — | chewbbaca: schema directory; amrfinder: database directory (optional, AMRFinderPlus's default otherwise); resfinder: ResFinder database |
 | `--pointfinder-db` | resfinder | — | PointFinder database |
 | `--training-file` | No | — | chewbbaca: Prodigal training file (`--ptf`) |
@@ -371,7 +370,7 @@ Per-sample tools run in `<output-dir>/work/<sample_id>/`, which is removed after
 | `--singularity-image` | No | — | If set, run the tool as `singularity exec <image> ...`. The input, database and output paths must be visible inside the container |
 | `--singularity-bind` | No | — | Comma-separated bind list for `singularity exec --bind` (only with `--singularity-image`) |
 
-Options that a tool doesn't use (for example `--pointfinder-db` with `--tool amrfinder`) are rejected.
+Options that a tool doesn't use (for example `--pointfinder-db` with `--tool amrfinder`) are rejected. The old `rerun-chewbbaca` command still works as an alias for `--tool chewbbaca`.
 
 **Examples**
 

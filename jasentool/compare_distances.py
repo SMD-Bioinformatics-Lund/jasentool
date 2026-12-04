@@ -22,8 +22,7 @@ A call counts as missing unless it is an integer allele; chewBBACA inferred alle
 the missing-loci summary, the ST plot, and dash_change, and matches cgmlst-dists, which
 strips the alpha prefix so `INF-431` becomes allele 431 (only codes resolving to 0, e.g.
 `-`/`LNF`/`NIPH`/`PLOT`/`ASM`, are missing). The in-Python fallback in
-`jasentool.matrix.Matrix` does NOT strip `INF-`, so it differs there when cgmlst-dists is
-absent.
+`jasentool.matrix.Matrix` applies the same rule.
 
 Samples present in only one file are written to a separate missing-samples report and
 excluded from the difference matrices, which run over the shared samples.

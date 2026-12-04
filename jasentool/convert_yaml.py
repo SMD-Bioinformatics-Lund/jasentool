@@ -6,6 +6,7 @@ is passed to `create-yaml` as the matching option, so the converted manifest is 
 """
 
 import os
+import re
 import tempfile
 import types
 
@@ -22,16 +23,19 @@ from jasentool.log import get_logger
 
 logger = get_logger(__name__)
 
-_RENAMED_KEYS = {"postalnqc": "postalignqc", "software_info": "database_info"}
+_RENAMED_KEYS = {
+    "kraken": "bracken", "postalnqc": "postalignqc", "software_info": "database_info",
+}
 _PATH_KEYS = (
     [field for field, _, _ in _ANALYSIS_TOOLS]
     + _UNSUPPORTED_FIELDS
-    + ["nextflow_run_info", "ref_genome_sequence", "ref_genome_annotation",
-       "ska_index", "sourmash_signature"]
+    + ["nextflow_run_info", "ska_index", "sourmash_signature"]
 )
 _VALUE_KEYS = ["sample_id", "sample_name", "lims_id", "groups"]
 _REQUIRED_KEYS = _VALUE_KEYS + ["nextflow_run_info"]
 _UNPARSABLE_KEYS = ["shigapass"]
+_UNUSED_KEYS = ["ref_genome_sequence", "ref_genome_annotation"]
+_ASSEMBLY_ACCESSION = re.compile(r"GC[AF]_\d+\.\d+")
 _FALLBACK_PROCESS_KEY = "jasentool_version_fallback"
 
 
@@ -90,6 +94,17 @@ class ConvertYaml:
                             annotation.get("name"))
         return fields
 
+    @staticmethod
+    def _reference_accession(fasta):
+        if not fasta:
+            return None
+        match = _ASSEMBLY_ACCESSION.match(os.path.basename(fasta))
+        if not match:
+            logger.warning("No assembly accession in the reference genome name %s; "
+                           "pass --reference-genome-accession", fasta)
+            return None
+        return match.group()
+
     def _create_yaml_options(self, data):
         fields = dict.fromkeys(_PATH_KEYS + _VALUE_KEYS + [
             "bam", "bai", "vcf", "database_info", "tb_grading_rules_bed", "tbdb_bed",
@@ -98,6 +113,8 @@ class ConvertYaml:
             field = _RENAMED_KEYS.get(key, key)
             if key in _UNPARSABLE_KEYS:
                 logger.warning("Leaving out %s; bonsai-prp and format-cdm reject it", key)
+            elif key in _UNUSED_KEYS:
+                logger.info("Leaving out %s; Bonsai does not use the file", key)
             elif key == "igv_annotations":
                 fields.update(self._igv_fields(value))
             elif field == "database_info":
@@ -111,7 +128,10 @@ class ConvertYaml:
         groups = fields["groups"]
         fields["groups"] = [groups] if isinstance(groups, str) else list(groups)
         fields["jasen_version"] = self.options.jasen_version
-        fields["reference_genome_accession"] = self.options.reference_genome_accession
+        fields["reference_genome_accession"] = (
+            self.options.reference_genome_accession
+            or self._reference_accession(data.get("ref_genome_sequence"))
+        )
         fields["versions"] = self.options.versions
         fields["output"] = self.options.output
         return types.SimpleNamespace(**fields)
