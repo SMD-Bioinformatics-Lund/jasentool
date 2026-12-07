@@ -133,6 +133,9 @@ class RerunSoftware:
             sample_id = (row.get(id_column) or "").strip()
             if not sample_id:
                 continue
+            if sample_id in (".", "..") or os.path.basename(sample_id) != sample_id:
+                logger.warning("%s: not a valid sample ID, skipping", sample_id)
+                continue
             if sample_id in selected:
                 logger.warning("Duplicate sample %s in %s; using its first row",
                                sample_id, self.options.input)
