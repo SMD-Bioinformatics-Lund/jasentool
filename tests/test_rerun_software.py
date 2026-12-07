@@ -252,6 +252,28 @@ def test_failed_sample_keeps_work_dir_and_exits_nonzero(monkeypatch, tmp_path):
     assert (out / "work" / "s1" / "shigatyper.log").exists()
 
 
+def test_sample_ids_that_are_paths_are_skipped(monkeypatch, tmp_path):
+    fake = _install(monkeypatch, FakeTool(writes=["{sid}_amrfinder.tsv"]))
+    assembly = _touch(tmp_path / "fasta" / "s1_spades.fasta")
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "earlier_amrfinder.tsv").write_text("result\n")
+    assemblies = _csv(tmp_path / "assemblies.csv", [
+        {"sample_id": sample_id, "profile": "streptococcus", "assembly_path": str(assembly)}
+        for sample_id in ["..", ".", str(elsewhere), "run1/s2", "s1"]
+    ])
+
+    result = _invoke("--tool", "amrfinder", "-i", assemblies, "-o", out,
+                     "--profile", "streptococcus")
+
+    assert result.exit_code == 0, result.output
+    assert [call["cwd"] for call in fake.calls] == [str(out / "work" / "s1")]
+    assert (out / "earlier_amrfinder.tsv").exists()
+    assert elsewhere.exists()
+
+
 def test_samples_with_missing_inputs_are_skipped(monkeypatch, tmp_path):
     fake = _install(monkeypatch, FakeTool(writes=["{sid}.tsv"]))
     r1 = _touch(tmp_path / "s1_R1.fastq.gz")
