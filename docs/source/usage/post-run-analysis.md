@@ -353,7 +353,7 @@ The JASEN samplesheet is the CSV you pass to JASEN (`id`, `platform`, `read1`, `
 
 The organism and species names follow JASEN: AMRFinderPlus gets `Escherichia` for *E. coli*, `Genus_species` for other two-word species and no `--organism` for `staphylococcus`, `streptococcus` and `klebsiella`; ResFinder gets the species name, or `Other` for `staphylococcus`, `streptococcus` and `streptococcus_pyogenes`.
 
-Per-sample tools run in `<output-dir>/work/<sample_id>/`, which is removed after a successful run. A failed sample keeps its work directory with the tool's log (`<tool>.log`), the run carries on with the other samples, and the command exits non-zero at the end. Samples whose input files are missing are skipped with a warning; only the columns the tool reads are checked. chewBBACA's exit code is passed through.
+Per-sample tools run in `<output-dir>/work/<sample_id>/`, which is removed after a successful run. A failed sample keeps its work directory with the tool's log (`<tool>.log`), the run carries on with the other samples, and the command exits non-zero at the end. Samples whose input files are missing are skipped with a warning; only the columns the tool reads are checked. For these tools, a sample ID that is a path (one containing `/`, or `.` or `..`) is skipped with a warning too, so a work directory is never made, or removed, outside `<output-dir>/work/`; chewBBACA doesn't use the sample ID as a path, so it keeps such rows. chewBBACA's exit code is passed through.
 
 | Argument | Required | Default | Description |
 |----------|----------|---------|-------------|
