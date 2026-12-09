@@ -274,6 +274,22 @@ def test_sample_ids_that_are_paths_are_skipped(monkeypatch, tmp_path):
     assert elsewhere.exists()
 
 
+def test_chewbbaca_keeps_sample_ids_that_are_paths(monkeypatch, tmp_path):
+    _install(monkeypatch, FakeTool())
+    a1, a2 = _touch(tmp_path / "s1_mask.fasta"), _touch(tmp_path / "s2_mask.fasta")
+    masked = _csv(tmp_path / "masked.csv", [
+        {"sample_id": "run1/s1", "masked_assembly_path": str(a1)},
+        {"sample_id": "..", "masked_assembly_path": str(a2)},
+    ])
+    schema = tmp_path / "schema"
+    schema.mkdir()
+
+    result = _invoke("--tool", "chewbbaca", "-i", masked, "-o", tmp_path / "out", "--db", schema)
+
+    assert result.exit_code == 0, result.output
+    assert (tmp_path / "out" / "batch_input.list").read_text().splitlines() == [str(a1), str(a2)]
+
+
 def test_samples_with_missing_inputs_are_skipped(monkeypatch, tmp_path):
     fake = _install(monkeypatch, FakeTool(writes=["{sid}.tsv"]))
     r1 = _touch(tmp_path / "s1_R1.fastq.gz")

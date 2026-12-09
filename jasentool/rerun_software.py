@@ -133,7 +133,8 @@ class RerunSoftware:
             sample_id = (row.get(id_column) or "").strip()
             if not sample_id:
                 continue
-            if sample_id in (".", "..") or os.path.basename(sample_id) != sample_id:
+            if self.tool != "chewbbaca" and (
+                    sample_id in (".", "..") or os.path.basename(sample_id) != sample_id):
                 logger.warning("%s: not a valid sample ID, skipping", sample_id)
                 continue
             if sample_id in selected:
