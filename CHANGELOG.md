@@ -42,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The reference-aligned BAM and its index (`bwa_mem_ref`, `samtools_index_ref`) are required for every non-TB profile with a reference genome, like the other sample-specific IGV data (the VCF and TB's tbprofiler BAM).
 - Outputs shared across profiles are required (gambitcore from JASEN 1.1.0, samtools coverage from 1.2.0, samtools stats and bedcov from 1.4.0, postalignqc up to 1.3.0); species-specific typing (serotypefinder, shigatyper, emmtyper, along with sccmec, spatyper and kleborate) is optional. TB's tools stay required.
 - Removed the unused `Database.insert`, so jasentool has no way to write to MongoDB; a test now fails if a write call is added.
+- Removed the unused `fohm.py` module, and the validation notebooks that were installed into the environment's `notebooks/` directory.
 - The docs list which Bonsai version each Bonsai-reading subcommand supports (v2, 2.1.x) and that all of them only read.
 - The docs explain how to find the URI of a Bonsai v2 MongoDB running in Docker, and how to check it finds samples.
 - `check-backup`, `rebuild-manifests`, `identify-missing --compare-bonsai` and `compare-results` stop with an error naming the address and database when the Bonsai collection doesn't exist there or the lookup finds no samples, instead of reporting every sample as missing.
@@ -49,10 +50,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `rebuild-manifests` skips samples whose `<sample_id>_bonsai.yaml` is already in `--output-dir`; `--force` overwrites them.
 - `identify-missing --db-name`/`--db-collection` are renamed `--cgviz-db-name`/`--cgviz-db-collection` and default to `cgviz`/`sample`; the old names still work.
 - Packaging: setuptools is declared as the build backend instead of a runtime dependency, `wheel` is no longer a dependency, and the project URLs point to SMD-Bioinformatics-Lund/jasentool.
-
-### Removed
-
-- The unused `fohm.py` module, and the validation notebooks that were installed into the environment's `notebooks/` directory.
 
 ## [1.3.0]
 
