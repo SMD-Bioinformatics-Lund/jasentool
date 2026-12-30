@@ -82,6 +82,7 @@ jasentool create-yaml --sample-id <ID> --sample-name <NAME> --groups <GROUP> [--
 | `--mykrobe` | Mykrobe output |
 | `--nanoplot` | NanoPlot output |
 | `--nextflow-run-info` | Nextflow run info JSON |
+| `--ntmprofiler` | NTM-Profiler output; accepted but left out of the manifest until Bonsai can parse it |
 | `--plasmidfinder` | PlasmidFinder output; accepted but left out of the manifest until Bonsai can parse it |
 | `--plasmidfinder-genome-hits` | PlasmidFinder hits in the genome sequence; accepted but left out of the manifest until Bonsai can parse it |
 | `--plasmidfinder-plasmid-seqs` | PlasmidFinder plasmid sequences; accepted but left out of the manifest until Bonsai can parse it |

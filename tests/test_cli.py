@@ -406,6 +406,24 @@ def test_create_yaml_analysis_result(tmp_path):
     assert data["index_artifacts"]["ska_index"] == "index.skf"
 
 
+def test_create_yaml_ntmprofiler_left_out(tmp_path):
+    out = tmp_path / "input.yml"
+    result = runner.invoke(cli, [
+        "create-yaml",
+        "--sample-id", "SAMP004",
+        "--sample-name", "Sample 004",
+        "--groups", "ntm",
+        "--ntmprofiler", "ntmprofiler.json",
+        "--resfinder", "resfinder.json",
+        "-o", str(out),
+    ])
+    assert result.exit_code == 0, result.output
+    data = yaml.safe_load(out.read_text())
+    software = {entry["software"] for entry in data["analysis_result"]}
+    assert "ntmprofiler" not in software
+    assert "resfinder" in software
+
+
 def test_create_yaml_with_bam_and_bai(tmp_path):
     out = tmp_path / "input.yml"
     result = runner.invoke(cli, [

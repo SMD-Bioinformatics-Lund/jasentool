@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `create-yaml --ntmprofiler` takes the NTM-Profiler result from JASEN. It is left out of the manifest until Bonsai can parse it, like the plasmidfinder results.
+
 ### Fixed
 
 ### Changed
