@@ -230,6 +230,10 @@ class OptionsParser:
         CompareDistances(options).run()
 
     def compare_results(self, options):
-        """Compare a TB run's tb-profiler results with Bonsai v2."""
+        """Compare a TB run's tb-profiler results with Bonsai v2 or a baseline run."""
+        if options.baseline_dir:
+            from jasentool.compare_runs import CompareRuns
+            CompareRuns(options).run()
+            return
         from jasentool.compare_results import CompareResults
         CompareResults(options).run()

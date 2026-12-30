@@ -561,13 +561,14 @@ def rebuild_manifests_cmd(profile, backup_dir, symlink_dir, db_name, db_collecti
 _RERUN_TOOL_ONLY = {
     "pointfinder_db": ("--pointfinder-db", {"resfinder"}),
     "training_file": ("--training-file", {"chewbbaca"}),
-    "db": ("--db", {"amrfinder", "chewbbaca", "resfinder"}),
+    "db": ("--db", {"amrfinder", "chewbbaca", "resfinder", "tbprofiler"}),
 }
 _RERUN_REQUIRED = {
     "chewbbaca": [("db", "--db")],
     "amrfinder": [("profile", "--profile")],
     "resfinder": [("db", "--db"), ("pointfinder_db", "--pointfinder-db"), ("profile", "--profile")],
     "shigatyper": [],
+    "tbprofiler": [],
 }
 
 
@@ -576,8 +577,8 @@ _RERUN_REQUIRED = {
               help='Tool to re-run')
 @click.option('-i', '--input', 'input_csv', required=True, type=click.Path(),
               help='CSV of inputs. chewbbaca: <stem>_masked_assemblies.csv and amrfinder: '
-                   '<stem>_assemblies.csv, both from check-backup; resfinder and shigatyper: '
-                   'a JASEN samplesheet (id, platform, read1, read2)')
+                   '<stem>_assemblies.csv, both from check-backup; resfinder, shigatyper and '
+                   'tbprofiler: a JASEN samplesheet (id, platform, read1, read2)')
 @click.option('-o', '--output-dir', required=True, type=click.Path(),
               help='Directory for the results, named as JASEN names them')
 @click.option('--profile', default=None,
@@ -586,18 +587,19 @@ _RERUN_REQUIRED = {
                    'column, only matching rows are run')
 @click.option('--db', default=None, type=click.Path(),
               help='chewbbaca: schema directory (required); amrfinder: database directory; '
-                   'resfinder: ResFinder database (required)')
+                   'resfinder: ResFinder database (required); tbprofiler: --external_db, a file '
+                   'prefix for TB-Profiler 6 or a directory for 7')
 @click.option('--pointfinder-db', default=None, type=click.Path(),
               help='resfinder: PointFinder database (required)')
 @click.option('--training-file', default=None, type=click.Path(),
               help='chewbbaca: Prodigal training file (--ptf)')
 @click.option('--cpus', default=4, show_default=True, type=click.IntRange(min=1),
-              help='Threads per run (chewbbaca --cpu, amrfinder --threads)')
+              help='Threads per run (chewbbaca --cpu, amrfinder and tbprofiler --threads)')
 @click.option('--jobs', default=1, show_default=True, type=click.IntRange(min=1),
-              help='Samples run at the same time (amrfinder, resfinder, shigatyper)')
+              help='Samples run at the same time (all tools but chewbbaca)')
 @click.option('--bin', 'bin_cmd', default=None,
               help='Command that runs the tool (default: chewie, amrfinder, '
-                   '"python -m resfinder" or shigatyper)')
+                   '"python -m resfinder", shigatyper or tb-profiler)')
 @click.option('--singularity-image', default=None, type=click.Path(),
               help='If set, run the tool as `singularity exec <image> ...`')
 @click.option('--singularity-bind', default=None,
@@ -605,7 +607,7 @@ _RERUN_REQUIRED = {
                    '(e.g. "/media/isilon,/data,/scratch"). Only used with --singularity-image.')
 def rerun_software_cmd(tool, input_csv, output_dir, profile, db, pointfinder_db,
                        training_file, cpus, jobs, bin_cmd, singularity_image, singularity_bind):
-    """Re-run chewbbaca, amrfinder, resfinder or shigatyper on backed-up inputs."""
+    """Re-run chewbbaca, amrfinder, resfinder, shigatyper or tbprofiler on backed-up inputs."""
     _init_logging()
     options = types.SimpleNamespace(
         tool=tool, input=input_csv, output_dir=output_dir, profile=profile, db=db,
@@ -647,10 +649,18 @@ def rerun_chewbbaca_cmd(masked_assemblies, schema_dir, output_dir, training_file
     _parser().rerun_software(options)
 
 
+_BONSAI_OPTIONS = {"db_name": "--db-name", "db_collection": "--db-collection",
+                   "address": "--address"}
+
+
 @cli.command('compare-results')
 @click.option('--input-dir', required=True, type=click.Path(exists=True, file_okay=False),
-              help='Root of a JASEN results or backup tree; tb-profiler outputs are read from '
-                   '<input-dir>/mtuberculosis/tbprofiler_mergedb/')
+              help='Root of a JASEN results or backup tree, whose tb-profiler outputs are read '
+                   'from <input-dir>/mtuberculosis/tbprofiler_mergedb/, or a directory of '
+                   '<sample_id>_tbprofiler.json files from rerun-software')
+@click.option('--baseline-dir', default=None, type=click.Path(exists=True, file_okay=False),
+              help='Compare with the tb-profiler outputs in this directory instead of Bonsai, '
+                   'including WHO groups and drug calls. Laid out like --input-dir')
 @click.option('--db-name', default='bonsai', show_default=True,
               help='Bonsai v2 MongoDB database name')
 @click.option('--db-collection', default='sample', show_default=True,
@@ -660,13 +670,22 @@ def rerun_chewbbaca_cmd(masked_assemblies, schema_dir, output_dir, training_file
 @click.option('--sample-id', 'sample_ids', multiple=True,
               help='Only compare this sample; repeat for several')
 @click.option('-o', '--output-prefix', required=True, type=click.Path(),
-              help='Writes <prefix>_summary.csv and <prefix>_differences.csv')
-def compare_results_cmd(input_dir, db_name, db_collection, address, sample_ids, output_prefix):
-    """Compare a TB run's tb-profiler results with Bonsai v2."""
+              help='Writes <prefix>_summary.csv and <prefix>_differences.csv, or with '
+                   '--baseline-dir <prefix>_summary.csv, <prefix>_who_groups.csv and '
+                   '<prefix>_drug_calls.csv')
+@click.pass_context
+def compare_results_cmd(ctx, input_dir, baseline_dir, db_name, db_collection, address,
+                        sample_ids, output_prefix):
+    """Compare a TB run's tb-profiler results with Bonsai v2 or another run."""
     _init_logging()
+    if baseline_dir:
+        for name, flag in _BONSAI_OPTIONS.items():
+            if ctx.get_parameter_source(name) is not click.core.ParameterSource.DEFAULT:
+                raise click.UsageError(f"{flag} is not used with --baseline-dir")
     options = types.SimpleNamespace(
-        input_dir=input_dir, db_name=db_name, db_collection=db_collection,
-        address=address, sample_ids=list(sample_ids), output_prefix=output_prefix,
+        input_dir=input_dir, baseline_dir=baseline_dir, db_name=db_name,
+        db_collection=db_collection, address=address, sample_ids=list(sample_ids),
+        output_prefix=output_prefix,
     )
     _parser().compare_results(options)
 

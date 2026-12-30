@@ -9,7 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `rerun-software --tool tbprofiler` re-runs TB-Profiler on the reads in a JASEN samplesheet with JASEN's arguments and output names. `--db` takes a TB-Profiler 6 database prefix or a TB-Profiler 7 database directory.
+- `compare-results --baseline-dir` compares two TB runs instead of a run and Bonsai: per sample and drug, the variants in WHO groups 1, 2 and 3 that change group, appear or disappear, and the drug calls that change, including the resistance levels from TB-Profiler 7. It reads TB-Profiler 6 and 7 results.
+- `compare-results --input-dir` can be a directory of `<sample_id>_tbprofiler.json` files, as `rerun-software --tool tbprofiler` writes.
+
 ### Fixed
+
+- `compare-results` reads the database version from TB-Profiler 7 results, where the date is under `date` and the commit can be empty.
 
 ### Changed
 

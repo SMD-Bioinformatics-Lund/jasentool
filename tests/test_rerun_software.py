@@ -24,7 +24,9 @@ class FakeTool:
         if cwd and self.returncode == 0:
             sample_id = os.path.basename(cwd)
             for name in self.writes:
-                with open(os.path.join(cwd, name.format(sid=sample_id)), "w") as fout:
+                path = os.path.join(cwd, name.format(sid=sample_id))
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "w") as fout:
                     fout.write("result\n")
 
         class Proc:
@@ -240,6 +242,69 @@ def test_shigatyper_read_arguments(monkeypatch, tmp_path, platform, paired, expe
     assert [arg for arg in cmd if arg.startswith("--")] == expected + ["--name"]
     assert cmd[-1] == "s1"
     assert (out / "s1.tsv").exists() and (out / "s1-hits.tsv").exists()
+
+
+TBPROFILER_WRITES = ["results/{sid}.results.json", "vcf/{sid}.targets.vcf.gz",
+                     "bam/{sid}.bam", "bam/{sid}.bam.bai"]
+
+
+@pytest.mark.parametrize("platform, paired, expected", [
+    ("illumina", True, ["--calling_params", "-1", "-2", "--threads", "--prefix"]),
+    ("nanopore", False, ["--calling_params", "--platform", "-1", "--threads", "--prefix"]),
+])
+def test_tbprofiler_matches_jasen_arguments_and_outputs(monkeypatch, tmp_path, platform, paired,
+                                                        expected):
+    fake = _install(monkeypatch, FakeTool(writes=TBPROFILER_WRITES))
+    out = tmp_path / "out"
+
+    result = _invoke("--tool", "tbprofiler", "-i", _samplesheet(tmp_path, platform, paired),
+                     "-o", out, "--cpus", 8)
+
+    assert result.exit_code == 0, result.output
+    cmd = fake.calls[0]["cmd"]
+    assert cmd[:4] == ["tb-profiler", "profile", "--calling_params", "-q 15"]
+    assert [arg for arg in cmd if arg.startswith("-") and arg != "-q 15"] == expected
+    assert cmd[-4:] == ["--threads", "8", "--prefix", "s1"]
+    assert sorted(path.name for path in out.glob("s1*")) == [
+        "s1_tbprofiler.bam", "s1_tbprofiler.bam.bai", "s1_tbprofiler.json",
+        "s1_tbprofiler.vcf.gz"]
+
+
+def test_tbprofiler_7_vcf_is_renamed_too(monkeypatch, tmp_path):
+    _install(monkeypatch, FakeTool(writes=[
+        name.replace(".targets.", ".") for name in TBPROFILER_WRITES]))
+    out = tmp_path / "out"
+
+    result = _invoke("--tool", "tbprofiler", "-i", _samplesheet(tmp_path), "-o", out)
+
+    assert result.exit_code == 0, result.output
+    assert (out / "s1_tbprofiler.vcf.gz").exists()
+
+
+@pytest.mark.parametrize("variables", ["who.variables.json", "who/variables.json"])
+def test_tbprofiler_db_is_a_v6_prefix_or_a_v7_directory(monkeypatch, tmp_path, variables):
+    fake = _install(monkeypatch, FakeTool(writes=TBPROFILER_WRITES))
+    _touch(tmp_path / "tbdb" / variables)
+    db = tmp_path / "tbdb" / "who"
+
+    result = _invoke("--tool", "tbprofiler", "-i", _samplesheet(tmp_path), "-o", tmp_path / "out",
+                     "--db", db)
+
+    assert result.exit_code == 0, result.output
+    cmd = fake.calls[0]["cmd"]
+    assert cmd[cmd.index("--external_db") + 1] == str(db)
+
+
+def test_tbprofiler_db_without_variables_json_is_an_error(monkeypatch, tmp_path):
+    fake = _install(monkeypatch, FakeTool(writes=TBPROFILER_WRITES))
+    db = tmp_path / "tbdb"
+    db.mkdir()
+
+    result = _invoke("--tool", "tbprofiler", "-i", _samplesheet(tmp_path), "-o", tmp_path / "out",
+                     "--db", db)
+
+    assert result.exit_code == 1
+    assert not fake.calls
 
 
 def test_failed_sample_keeps_work_dir_and_exits_nonzero(monkeypatch, tmp_path):
