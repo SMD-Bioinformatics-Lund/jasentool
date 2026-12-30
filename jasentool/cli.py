@@ -302,6 +302,7 @@ def concatenate_files_cmd(input_files, output_file):
 @click.option('--mykrobe', type=click.Path(), default=None)
 @click.option('--nanoplot', type=click.Path(), default=None)
 @click.option('--nextflow-run-info', type=click.Path(), default=None)
+@click.option('--ntmprofiler', type=click.Path(), default=None)
 @click.option('--plasmidfinder', type=click.Path(), default=None)
 @click.option('--plasmidfinder-genome-hits', type=click.Path(), default=None)
 @click.option('--plasmidfinder-plasmid-seqs', type=click.Path(), default=None)
@@ -335,7 +336,7 @@ def concatenate_files_cmd(input_files, output_file):
 def create_yaml_cmd(amrfinder, bam, bai, bracken, chewbbaca, database_info, emmtyper, gambitcore,
                     groups, jasen_version,
                     kleborate, kleborate_hamronization, kraken, lims_id, mlst,
-                    mykrobe, nanoplot, nextflow_run_info, plasmidfinder,
+                    mykrobe, nanoplot, nextflow_run_info, ntmprofiler, plasmidfinder,
                     plasmidfinder_genome_hits, plasmidfinder_plasmid_seqs,
                     postalignqc, quast,
                     ref_genome_annotation, ref_genome_sequence,
@@ -353,7 +354,7 @@ def create_yaml_cmd(amrfinder, bam, bai, bracken, chewbbaca, database_info, emmt
         emmtyper=emmtyper, gambitcore=gambitcore, groups=groups, jasen_version=jasen_version,
         kleborate=kleborate, kleborate_hamronization=kleborate_hamronization,
         kraken=kraken, lims_id=lims_id, mlst=mlst, mykrobe=mykrobe,
-        nanoplot=nanoplot, nextflow_run_info=nextflow_run_info,
+        nanoplot=nanoplot, nextflow_run_info=nextflow_run_info, ntmprofiler=ntmprofiler,
         plasmidfinder=plasmidfinder,
         plasmidfinder_genome_hits=plasmidfinder_genome_hits,
         plasmidfinder_plasmid_seqs=plasmidfinder_plasmid_seqs,

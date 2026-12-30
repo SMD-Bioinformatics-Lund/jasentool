@@ -41,7 +41,12 @@ _ANALYSIS_TOOLS = [
 ]
 
 # Accepted from JASEN but left out of the manifest until Bonsai can parse them.
-_UNSUPPORTED_FIELDS = ["plasmidfinder", "plasmidfinder_genome_hits", "plasmidfinder_plasmid_seqs"]
+_UNSUPPORTED_FIELDS = [
+    "ntmprofiler",
+    "plasmidfinder",
+    "plasmidfinder_genome_hits",
+    "plasmidfinder_plasmid_seqs",
+]
 
 _VERSION_KEY_MAP = {
     "amrfinder":   "amrfinderplus",
