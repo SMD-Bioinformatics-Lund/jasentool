@@ -333,7 +333,7 @@ jasentool convert-yaml \
 
 ## rerun-software
 
-Re-run one of chewBBACA, AMRFinderPlus, ResFinder or ShigaTyper on backed-up inputs, for example after a tool, schema or database update. Arguments and output names follow JASEN's modules, so the results can sit alongside the backed-up ones. Compare old and new chewBBACA allele calls with `compare-distances`.
+Re-run one of chewBBACA, AMRFinderPlus, ResFinder, ShigaTyper or TB-Profiler on backed-up inputs, for example after a tool, schema or database update. Arguments and output names follow JASEN's modules, so the results can sit alongside the backed-up ones. Compare old and new chewBBACA allele calls with `compare-distances`.
 
 ```
 jasentool rerun-software --tool <TOOL> -i <CSV> -o <OUTPUT_DIR>
@@ -348,8 +348,9 @@ jasentool rerun-software --tool <TOOL> -i <CSV> -o <OUTPUT_DIR>
 | `amrfinder` | `<stem>_assemblies.csv` from `check-backup` | `amrfinder --plus` per sample, with `--organism` from the profile | `--profile` | `<sample_id>_amrfinder.tsv` |
 | `resfinder` | JASEN samplesheet | `python -m resfinder` per sample on the reads, with `--species` from the profile; nanopore samples add `--nanopore --ignore_indels --ignore_stop_codons` | `--profile`, `--db` (ResFinder), `--pointfinder-db` | `<sample_id>_resfinder.json`, `_resfinder_meta.json`, `_pheno_table.txt`, `_point_table.txt` (when PointFinder writes one) |
 | `shigatyper` | JASEN samplesheet | `shigatyper` per sample on the reads: `--R1/--R2`, or `--SE` (plus `--ont` for nanopore) | — | `<sample_id>.tsv`, `<sample_id>-hits.tsv` (when written) |
+| `tbprofiler` | JASEN samplesheet | `tb-profiler profile --calling_params '-q 15'` per sample on the reads; nanopore samples add `--platform nanopore` | — | `<sample_id>_tbprofiler.json`, `_tbprofiler.vcf.gz`, `_tbprofiler.bam`, `_tbprofiler.bam.bai` |
 
-The JASEN samplesheet is the CSV you pass to JASEN (`id`, `platform`, `read1`, `read2`). It points at the raw reads, whereas JASEN gives ResFinder and ShigaTyper reads after host removal, downsampling and trimming, so results can differ slightly from the pipeline's. `_resfinder_meta.json` records the database versions from each database's `VERSION` file, as JASEN does (`unknown`, with a warning, when the file is missing).
+The JASEN samplesheet is the CSV you pass to JASEN (`id`, `platform`, `read1`, `read2`). It points at the raw reads, whereas JASEN gives ResFinder, ShigaTyper and TB-Profiler reads after host removal, downsampling and trimming, so results can differ slightly from the pipeline's. `_resfinder_meta.json` records the database versions from each database's `VERSION` file, as JASEN does (`unknown`, with a warning, when the file is missing).
 
 The organism and species names follow JASEN: AMRFinderPlus gets `Escherichia` for *E. coli*, `Genus_species` for other two-word species and no `--organism` for `staphylococcus`, `streptococcus` and `klebsiella`; ResFinder gets the species name, or `Other` for `staphylococcus`, `streptococcus` and `streptococcus_pyogenes`.
 
@@ -357,16 +358,16 @@ Per-sample tools run in `<output-dir>/work/<sample_id>/`, which is removed after
 
 | Argument | Required | Default | Description |
 |----------|----------|---------|-------------|
-| `--tool` | Yes | — | `amrfinder`, `chewbbaca`, `resfinder` or `shigatyper` |
+| `--tool` | Yes | — | `amrfinder`, `chewbbaca`, `resfinder`, `shigatyper` or `tbprofiler` |
 | `-i`/`--input` | Yes | — | Input CSV (see the table above). The sample id comes from `sample_id`, or `id` in a samplesheet |
 | `-o`/`--output-dir` | Yes | — | Directory for the results |
 | `--profile` | amrfinder, resfinder | — | JASEN profile, e.g. `escherichia_coli`. Sets the organism/species. When the CSV has a `profile` column, only matching rows are run; for chewbbaca, which uses it only to pick rows, the CSV must have one |
-| `--db` | chewbbaca, resfinder | — | chewbbaca: schema directory; amrfinder: database directory (optional, AMRFinderPlus's default otherwise); resfinder: ResFinder database |
+| `--db` | chewbbaca, resfinder | — | chewbbaca: schema directory; amrfinder: database directory (optional, AMRFinderPlus's default otherwise); resfinder: ResFinder database; tbprofiler: database passed as `--external_db` (optional, the one installed with TB-Profiler otherwise), a file prefix for TB-Profiler 6 (`<dir>/<name>`, for `<name>.variables.json`) or a directory for 7 (holding `variables.json`) |
 | `--pointfinder-db` | resfinder | — | PointFinder database |
 | `--training-file` | No | — | chewbbaca: Prodigal training file (`--ptf`) |
-| `--cpus` | No | `4` | Threads per run: chewBBACA `--cpu`, AMRFinderPlus `--threads` |
-| `--jobs` | No | `1` | Samples run at the same time (amrfinder, resfinder, shigatyper) |
-| `--bin` | No | per tool | Command that runs the tool: `chewie`, `amrfinder`, `python -m resfinder` or `shigatyper` |
+| `--cpus` | No | `4` | Threads per run: chewBBACA `--cpu`, AMRFinderPlus and TB-Profiler `--threads` |
+| `--jobs` | No | `1` | Samples run at the same time (all tools but chewbbaca) |
+| `--bin` | No | per tool | Command that runs the tool: `chewie`, `amrfinder`, `python -m resfinder`, `shigatyper` or `tb-profiler` |
 | `--singularity-image` | No | — | If set, run the tool as `singularity exec <image> ...`. The input, database and output paths must be visible inside the container |
 | `--singularity-bind` | No | — | Comma-separated bind list for `singularity exec --bind` (only with `--singularity-image`) |
 
@@ -384,6 +385,10 @@ jasentool rerun-software --tool amrfinder --profile escherichia_coli \
 
 jasentool rerun-software --tool shigatyper --profile escherichia_coli \
   -i samplesheet.csv -o shigatyper_rerun/ --jobs 8
+
+jasentool rerun-software --tool tbprofiler \
+  -i samplesheet.csv --db /path/to/tbdb/who_v3 -o tbprofiler_rerun/ --cpus 8 --jobs 2 \
+  --singularity-image tb-profiler.sif --singularity-bind /fs1,/data
 ```
 
 ## compare-results

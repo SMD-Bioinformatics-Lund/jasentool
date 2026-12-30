@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `rerun-software --tool tbprofiler` re-runs TB-Profiler on the reads in a JASEN samplesheet with JASEN's arguments and output names. `--db` takes a TB-Profiler 6 database prefix or a TB-Profiler 7 database directory.
+
 ### Fixed
 
 ### Changed

@@ -3,8 +3,8 @@
 - chewbbaca: `<stem>_masked_assemblies.csv` from `check-backup`. One `chewie AlleleCall`
   over the whole batch, as JASEN runs it.
 - amrfinder: `<stem>_assemblies.csv` from `check-backup`. One `amrfinder --plus` per sample.
-- resfinder, shigatyper: a JASEN samplesheet (`id`, `platform`, `read1`, `read2`). One run
-  per sample on the reads it lists.
+- resfinder, shigatyper, tbprofiler: a JASEN samplesheet (`id`, `platform`, `read1`,
+  `read2`). One run per sample on the reads it lists.
 
 Arguments and output file names follow JASEN's modules, so the results can sit alongside
 the backed-up ones. Per-sample tools run in `<output-dir>/work/<sample_id>/`, which is
@@ -24,13 +24,14 @@ from jasentool.log import get_logger
 
 logger = get_logger(__name__)
 
-RERUN_TOOLS = ("amrfinder", "chewbbaca", "resfinder", "shigatyper")
+RERUN_TOOLS = ("amrfinder", "chewbbaca", "resfinder", "shigatyper", "tbprofiler")
 
 _DEFAULT_BIN = {
     "amrfinder": "amrfinder",
     "chewbbaca": "chewie",
     "resfinder": "python -m resfinder",
     "shigatyper": "shigatyper",
+    "tbprofiler": "tb-profiler",
 }
 
 _INPUT_COLUMNS = {
@@ -38,12 +39,14 @@ _INPUT_COLUMNS = {
     "chewbbaca": ["masked_assembly_path"],
     "resfinder": ["read1"],
     "shigatyper": ["read1"],
+    "tbprofiler": ["read1"],
 }
 _PATH_COLUMNS = {
     "amrfinder": ["assembly_path"],
     "chewbbaca": ["masked_assembly_path"],
     "resfinder": ["read1", "read2"],
     "shigatyper": ["read1", "read2"],
+    "tbprofiler": ["read1", "read2"],
 }
 
 
@@ -73,6 +76,12 @@ def _is_nanopore(row):
     return (row.get("platform") or "").strip().lower() == "nanopore"
 
 
+def _is_tbprofiler_db(path):
+    """Whether `path` is a TB-Profiler database: a v6 file prefix or a v7 directory."""
+    return (os.path.isfile(f"{path}.variables.json")
+            or os.path.isfile(os.path.join(path, "variables.json")))
+
+
 class RerunSoftware:
     """Run one supported tool over every sample in an input CSV."""
 
@@ -97,7 +106,8 @@ class RerunSoftware:
     def _validate(self):
         checks = [
             ("--input", self.options.input, os.path.isfile),
-            ("--db", self.options.db, os.path.isdir),
+            ("--db", self.options.db,
+             _is_tbprofiler_db if self.tool == "tbprofiler" else os.path.isdir),
             ("--pointfinder-db", self.options.pointfinder_db, os.path.isdir),
             ("--training-file", self.options.training_file, os.path.isfile),
             ("--singularity-image", self.options.singularity_image, os.path.isfile),
@@ -188,6 +198,7 @@ class RerunSoftware:
             "amrfinder": self._amrfinder_args,
             "resfinder": self._resfinder_args,
             "shigatyper": self._shigatyper_args,
+            "tbprofiler": self._tbprofiler_args,
         }[self.tool]
         with ThreadPoolExecutor(max_workers=self.options.jobs) as pool:
             succeeded = list(pool.map(lambda row: self._run_sample(row, build), rows))
@@ -215,12 +226,15 @@ class RerunSoftware:
         if returncode != 0:
             logger.error("%s: %s exited with %d; see %s", sample_id, self.tool, returncode, log_path)
             return False
-        for name, dest_name, required in outputs:
-            src = os.path.join(work_dir, name)
-            if os.path.isfile(src):
+        for names, dest_name, required in outputs:
+            names = [names] if isinstance(names, str) else names
+            src = next((path for path in (os.path.join(work_dir, name) for name in names)
+                        if os.path.isfile(path)), None)
+            if src:
                 shutil.move(src, os.path.join(self.output_dir, dest_name))
             elif required:
-                logger.error("%s: %s wrote no %s; see %s", sample_id, self.tool, name, log_path)
+                logger.error("%s: %s wrote no %s; see %s", sample_id, self.tool,
+                             " or ".join(names), log_path)
                 return False
         shutil.rmtree(work_dir)
         return True
@@ -285,4 +299,24 @@ class RerunSoftware:
         return args, [
             (f"{sample_id}.tsv", f"{sample_id}.tsv", True),
             (f"{sample_id}-hits.tsv", f"{sample_id}-hits.tsv", False),
+        ]
+
+    def _tbprofiler_args(self, row, work_dir):
+        sample_id = row["sample_id"]
+        args = ["profile"]
+        if self.options.db:
+            args.extend(["--external_db", os.path.abspath(self.options.db)])
+        args.extend(["--calling_params", "-q 15"])
+        if _is_nanopore(row):
+            args.extend(["--platform", "nanopore"])
+        args.extend(["-1", row["read1"]])
+        if row.get("read2"):
+            args.extend(["-2", row["read2"]])
+        args.extend(["--threads", str(self.options.cpus), "--prefix", sample_id])
+        v6_vcf, v7_vcf = f"vcf/{sample_id}.targets.vcf.gz", f"vcf/{sample_id}.vcf.gz"
+        return args, [
+            (f"results/{sample_id}.results.json", f"{sample_id}_tbprofiler.json", True),
+            ([v6_vcf, v7_vcf], f"{sample_id}_tbprofiler.vcf.gz", True),
+            (f"bam/{sample_id}.bam", f"{sample_id}_tbprofiler.bam", True),
+            (f"bam/{sample_id}.bam.bai", f"{sample_id}_tbprofiler.bam.bai", True),
         ]

@@ -561,13 +561,14 @@ def rebuild_manifests_cmd(profile, backup_dir, symlink_dir, db_name, db_collecti
 _RERUN_TOOL_ONLY = {
     "pointfinder_db": ("--pointfinder-db", {"resfinder"}),
     "training_file": ("--training-file", {"chewbbaca"}),
-    "db": ("--db", {"amrfinder", "chewbbaca", "resfinder"}),
+    "db": ("--db", {"amrfinder", "chewbbaca", "resfinder", "tbprofiler"}),
 }
 _RERUN_REQUIRED = {
     "chewbbaca": [("db", "--db")],
     "amrfinder": [("profile", "--profile")],
     "resfinder": [("db", "--db"), ("pointfinder_db", "--pointfinder-db"), ("profile", "--profile")],
     "shigatyper": [],
+    "tbprofiler": [],
 }
 
 
@@ -576,8 +577,8 @@ _RERUN_REQUIRED = {
               help='Tool to re-run')
 @click.option('-i', '--input', 'input_csv', required=True, type=click.Path(),
               help='CSV of inputs. chewbbaca: <stem>_masked_assemblies.csv and amrfinder: '
-                   '<stem>_assemblies.csv, both from check-backup; resfinder and shigatyper: '
-                   'a JASEN samplesheet (id, platform, read1, read2)')
+                   '<stem>_assemblies.csv, both from check-backup; resfinder, shigatyper and '
+                   'tbprofiler: a JASEN samplesheet (id, platform, read1, read2)')
 @click.option('-o', '--output-dir', required=True, type=click.Path(),
               help='Directory for the results, named as JASEN names them')
 @click.option('--profile', default=None,
@@ -586,18 +587,19 @@ _RERUN_REQUIRED = {
                    'column, only matching rows are run')
 @click.option('--db', default=None, type=click.Path(),
               help='chewbbaca: schema directory (required); amrfinder: database directory; '
-                   'resfinder: ResFinder database (required)')
+                   'resfinder: ResFinder database (required); tbprofiler: --external_db, a file '
+                   'prefix for TB-Profiler 6 or a directory for 7')
 @click.option('--pointfinder-db', default=None, type=click.Path(),
               help='resfinder: PointFinder database (required)')
 @click.option('--training-file', default=None, type=click.Path(),
               help='chewbbaca: Prodigal training file (--ptf)')
 @click.option('--cpus', default=4, show_default=True, type=click.IntRange(min=1),
-              help='Threads per run (chewbbaca --cpu, amrfinder --threads)')
+              help='Threads per run (chewbbaca --cpu, amrfinder and tbprofiler --threads)')
 @click.option('--jobs', default=1, show_default=True, type=click.IntRange(min=1),
-              help='Samples run at the same time (amrfinder, resfinder, shigatyper)')
+              help='Samples run at the same time (all tools but chewbbaca)')
 @click.option('--bin', 'bin_cmd', default=None,
               help='Command that runs the tool (default: chewie, amrfinder, '
-                   '"python -m resfinder" or shigatyper)')
+                   '"python -m resfinder", shigatyper or tb-profiler)')
 @click.option('--singularity-image', default=None, type=click.Path(),
               help='If set, run the tool as `singularity exec <image> ...`')
 @click.option('--singularity-bind', default=None,
@@ -605,7 +607,7 @@ _RERUN_REQUIRED = {
                    '(e.g. "/media/isilon,/data,/scratch"). Only used with --singularity-image.')
 def rerun_software_cmd(tool, input_csv, output_dir, profile, db, pointfinder_db,
                        training_file, cpus, jobs, bin_cmd, singularity_image, singularity_bind):
-    """Re-run chewbbaca, amrfinder, resfinder or shigatyper on backed-up inputs."""
+    """Re-run chewbbaca, amrfinder, resfinder, shigatyper or tbprofiler on backed-up inputs."""
     _init_logging()
     options = types.SimpleNamespace(
         tool=tool, input=input_csv, output_dir=output_dir, profile=profile, db=db,
