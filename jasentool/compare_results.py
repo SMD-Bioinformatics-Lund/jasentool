@@ -69,9 +69,11 @@ class ToolResult:
 def _tbdb_version(db_version):
     """tbdb name and version as bonsai-prp records it: commit, else name_<date>."""
     name = db_version.get("name")
-    if "commit" in db_version:
+    if db_version.get("commit"):
         return f"{name} {db_version['commit']}"
-    date = db_version.get("Date", "")
+    date = db_version.get("Date") or db_version.get("date")
+    if not date:
+        return name
     for fmt in ("%Y-%m-%d %H:%M:%S.%f", "%a %b %d %H:%M:%S %Y %z"):
         try:
             date = datetime.strptime(date, fmt).date().isoformat()

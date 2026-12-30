@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `compare-results` reads the database version from TB-Profiler 7 results, where the date is under `date` and the commit can be empty.
+
 ### Changed
 
 ## [1.4.0]

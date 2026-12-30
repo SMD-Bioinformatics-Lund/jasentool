@@ -155,3 +155,14 @@ def test_bonsai_v3_documents_are_rejected(monkeypatch, tmp_path):
 ])
 def test_tbdb_version_matches_bonsai_prp(db_version, expected):
     assert _tbdb_version(db_version) == expected
+
+
+@pytest.mark.parametrize("db_version, expected", [
+    ({"name": "who_v3", "commit": "618cf0ff", "date": "Wed Mar 11 19:33:35 2026 +0100"},
+     "who_v3 618cf0ff"),
+    ({"name": "who_v3", "commit": None, "date": "Wed Mar 11 19:33:35 2026 +0100"},
+     "who_v3 who_v3_2026-03-11"),
+    ({"name": "who_v3", "commit": None, "date": None}, "who_v3"),
+])
+def test_tbdb_version_from_tbprofiler_7(db_version, expected):
+    assert _tbdb_version(db_version) == expected
