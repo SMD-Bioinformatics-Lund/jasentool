@@ -1,6 +1,6 @@
 """Compare a JASEN TB run's tb-profiler results with a Bonsai v2 database.
 
-For every sample with a tb-profiler JSON under `<input-dir>/mtuberculosis/`, the run's
+For every sample with a tb-profiler JSON in the input directory, the run's
 results are compared with the sample's Bonsai v2 (2.1.0, 2.1.0-patch1 or 2.1.1)
 document: lineage, number of variants, which variants are called and the tbdb database.
 The run files are parsed the way bonsai-prp parsed them for Bonsai v2 (1.3.3 for 2.1.0,
@@ -66,7 +66,7 @@ class ToolResult:
 
 # ── run side ──────────────────────────────────────────────────────────────────
 
-def _tbdb_version(db_version):
+def tbdb_version(db_version):
     """tbdb name and version as bonsai-prp records it: commit, else name_<date>."""
     name = db_version.get("name")
     if db_version.get("commit"):
@@ -83,6 +83,27 @@ def _tbdb_version(db_version):
     return f"{name} {name}_{date}"
 
 
+def find_run_files(input_dir, sample_ids=None):
+    """{sample_id: path} for the tb-profiler JSONs in a JASEN results tree or a flat directory."""
+    profile = get_profile(PROFILE)
+    output = next(o for o in profile["outputs"] if o["software_name"] == _RUN_OUTPUT)
+    suffixes = [f"{output['mask']}{ext}" for ext in _as_list(output["file_ext"])]
+    run_dir = os.path.join(input_dir, profile["species"], output["dirname"])
+    if not os.path.isdir(run_dir):
+        run_dir = input_dir
+    files = {}
+    for name in sorted(os.listdir(run_dir)):
+        suffix = next((x for x in suffixes if name.endswith(x) and len(name) > len(x)), None)
+        if suffix:
+            files[name[:-len(suffix)]] = os.path.join(run_dir, name)
+    wanted = set(sample_ids or [])
+    if wanted:
+        for sample_id in sorted(wanted - set(files)):
+            logger.warning("Sample %s has no tb-profiler output in %s", sample_id, run_dir)
+        files = {sid: path for sid, path in files.items() if sid in wanted}
+    return files
+
+
 def parse_tbprofiler(path):
     """Lineage, variants (all three categories) and tbdb version from a tb-profiler JSON."""
     with open(path, encoding="utf-8") as fin:
@@ -97,7 +118,7 @@ def parse_tbprofiler(path):
         lineage=data.get("main_lineage"),
         sublineage=data.get("sub_lineage"),
         variants=variants,
-        database=_tbdb_version(db_version) if db_version else None,
+        database=tbdb_version(db_version) if db_version else None,
     )
 
 
@@ -202,26 +223,6 @@ class CompareResults:
 
     def __init__(self, options):
         self.options = options
-        profile = get_profile(PROFILE)
-        output = next(o for o in profile["outputs"] if o["software_name"] == _RUN_OUTPUT)
-        self.run_dir = os.path.join(options.input_dir, profile["species"], output["dirname"])
-        self.suffixes = [f"{output['mask']}{ext}" for ext in _as_list(output["file_ext"])]
-
-    def _run_files(self):
-        """{sample_id: path} for the tb-profiler JSONs in the run tree."""
-        files = {}
-        if os.path.isdir(self.run_dir):
-            for name in sorted(os.listdir(self.run_dir)):
-                suffix = next((x for x in self.suffixes
-                               if name.endswith(x) and len(name) > len(x)), None)
-                if suffix:
-                    files[name[:-len(suffix)]] = os.path.join(self.run_dir, name)
-        wanted = set(self.options.sample_ids or [])
-        if wanted:
-            for sample_id in sorted(wanted - set(files)):
-                logger.warning("Sample %s has no tb-profiler output in %s", sample_id, self.run_dir)
-            files = {sid: path for sid, path in files.items() if sid in wanted}
-        return files
 
     def _bonsai_docs(self, sample_ids):
         Database.initialize(self.options.db_name, uri=self.options.address)
@@ -251,9 +252,9 @@ class CompareResults:
 
     def run(self):
         """Compare every sample in the run tree and write the summary and differences."""
-        files = self._run_files()
+        files = find_run_files(self.options.input_dir, self.options.sample_ids)
         if not files:
-            logger.error("No tb-profiler outputs found in %s", self.run_dir)
+            logger.error("No tb-profiler outputs found in %s", self.options.input_dir)
             sys.exit(1)
         docs = self._bonsai_docs(files)
 

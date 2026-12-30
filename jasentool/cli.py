@@ -649,10 +649,18 @@ def rerun_chewbbaca_cmd(masked_assemblies, schema_dir, output_dir, training_file
     _parser().rerun_software(options)
 
 
+_BONSAI_OPTIONS = {"db_name": "--db-name", "db_collection": "--db-collection",
+                   "address": "--address"}
+
+
 @cli.command('compare-results')
 @click.option('--input-dir', required=True, type=click.Path(exists=True, file_okay=False),
-              help='Root of a JASEN results or backup tree; tb-profiler outputs are read from '
-                   '<input-dir>/mtuberculosis/tbprofiler_mergedb/')
+              help='Root of a JASEN results or backup tree, whose tb-profiler outputs are read '
+                   'from <input-dir>/mtuberculosis/tbprofiler_mergedb/, or a directory of '
+                   '<sample_id>_tbprofiler.json files from rerun-software')
+@click.option('--baseline-dir', default=None, type=click.Path(exists=True, file_okay=False),
+              help='Compare with the tb-profiler outputs in this directory instead of Bonsai, '
+                   'including WHO groups and drug calls. Laid out like --input-dir')
 @click.option('--db-name', default='bonsai', show_default=True,
               help='Bonsai v2 MongoDB database name')
 @click.option('--db-collection', default='sample', show_default=True,
@@ -662,13 +670,22 @@ def rerun_chewbbaca_cmd(masked_assemblies, schema_dir, output_dir, training_file
 @click.option('--sample-id', 'sample_ids', multiple=True,
               help='Only compare this sample; repeat for several')
 @click.option('-o', '--output-prefix', required=True, type=click.Path(),
-              help='Writes <prefix>_summary.csv and <prefix>_differences.csv')
-def compare_results_cmd(input_dir, db_name, db_collection, address, sample_ids, output_prefix):
-    """Compare a TB run's tb-profiler results with Bonsai v2."""
+              help='Writes <prefix>_summary.csv and <prefix>_differences.csv, or with '
+                   '--baseline-dir <prefix>_summary.csv, <prefix>_who_groups.csv and '
+                   '<prefix>_drug_calls.csv')
+@click.pass_context
+def compare_results_cmd(ctx, input_dir, baseline_dir, db_name, db_collection, address,
+                        sample_ids, output_prefix):
+    """Compare a TB run's tb-profiler results with Bonsai v2 or another run."""
     _init_logging()
+    if baseline_dir:
+        for name, flag in _BONSAI_OPTIONS.items():
+            if ctx.get_parameter_source(name) is not click.core.ParameterSource.DEFAULT:
+                raise click.UsageError(f"{flag} is not used with --baseline-dir")
     options = types.SimpleNamespace(
-        input_dir=input_dir, db_name=db_name, db_collection=db_collection,
-        address=address, sample_ids=list(sample_ids), output_prefix=output_prefix,
+        input_dir=input_dir, baseline_dir=baseline_dir, db_name=db_name,
+        db_collection=db_collection, address=address, sample_ids=list(sample_ids),
+        output_prefix=output_prefix,
     )
     _parser().compare_results(options)
 

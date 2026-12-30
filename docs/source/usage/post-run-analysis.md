@@ -11,7 +11,7 @@ jasentool only reads from Bonsai's MongoDB: no subcommand inserts, updates or de
 | `check-backup` | v2 (2.1.0, 2.1.0-patch1, 2.1.1) | `sample` (`sample_id`, `sample_name`, `lims_id`, `pipeline.analysis_profile`) and `sample_group` (`name`, `included_samples`) |
 | `rebuild-manifests` | v2, for the sample lookup (none with `--no-bonsai`) | the same as `check-backup` |
 | `identify-missing --compare-bonsai` | v2 | `sample` (`sample_id`, `sample_name`, `lims_id`, `pipeline.analysis_profile`, `sequencing.run_id`) |
-| `compare-results` | v2 | `sample` (`sample_id`, `typing_result`, `element_type_result`, `pipeline.softwares`) |
+| `compare-results` | v2 (none with `--baseline-dir`) | `sample` (`sample_id`, `typing_result`, `element_type_result`, `pipeline.softwares`) |
 
 Bonsai v3 isn't supported by any of them: its samples have no `pipeline.analysis_profile` and its groups no `included_samples`, so the lookups find nothing. The manifests `create-yaml` and `rebuild-manifests` write are in the bonsai-prp 2.0.0 format, which bonsai-prp uploads to Bonsai v3; jasentool itself never uploads them.
 
@@ -333,7 +333,7 @@ jasentool convert-yaml \
 
 ## rerun-software
 
-Re-run one of chewBBACA, AMRFinderPlus, ResFinder, ShigaTyper or TB-Profiler on backed-up inputs, for example after a tool, schema or database update. Arguments and output names follow JASEN's modules, so the results can sit alongside the backed-up ones. Compare old and new chewBBACA allele calls with `compare-distances`.
+Re-run one of chewBBACA, AMRFinderPlus, ResFinder, ShigaTyper or TB-Profiler on backed-up inputs, for example after a tool, schema or database update. Arguments and output names follow JASEN's modules, so the results can sit alongside the backed-up ones. Compare old and new chewBBACA allele calls with `compare-distances`, and old and new TB-Profiler results with `compare-results --baseline-dir`.
 
 ```
 jasentool rerun-software --tool <TOOL> -i <CSV> -o <OUTPUT_DIR>
@@ -402,18 +402,21 @@ Compares a JASEN *M. tuberculosis* run's tb-profiler results with what a Bonsai 
 | Same variants | matched on genome position, ref and alt; a different gene name for the same variant (such as a *fabG1*/*inhA* rename) is reported as `variant_gene` |
 | Database | tbdb name and version (`pipeline.db_version`) |
 
-The run files are parsed the way bonsai-prp parsed them when they were uploaded to Bonsai v2 (1.3.3 for 2.1.0, 1.6.1 for 2.1.1; both parse tb-profiler the same way), so both sides describe each variant the same way: the tbdb version is its commit, or `<name>_<date>` when there is none. Samples are matched on `sample_id`. Bonsai's mykrobe results are ignored: every JASEN release from 0.8.0 to 1.3.0 runs the same mykrobe (0.12.2). A Bonsai v3 document is rejected.
+The run files are parsed the way bonsai-prp parsed them when they were uploaded to Bonsai v2 (1.3.3 for 2.1.0, 1.6.1 for 2.1.1; both parse tb-profiler the same way), so both sides describe each variant the same way: the tbdb version is its commit, or `<name>_<date>` when there is none. Samples are matched on `sample_id`. `--input-dir` can also be a directory of `<sample_id>_tbprofiler.json` files, as `rerun-software --tool tbprofiler` writes. Bonsai's mykrobe results are ignored: every JASEN release from 0.8.0 to 1.3.0 runs the same mykrobe (0.12.2). A Bonsai v3 document is rejected.
+
+With `--baseline-dir`, the run is compared with another run instead of Bonsai: see [Comparing two runs](#comparing-two-runs).
 
 ```
 jasentool compare-results --input-dir <DIR> -o <PREFIX>
-                          [--db-name <DB>] [--db-collection <COLLECTION>] [--address <URI>]
+                          [--baseline-dir <DIR>] [--db-name <DB>] [--db-collection <COLLECTION>] [--address <URI>]
                           [--sample-id <ID> ...]
 ```
 
 | Argument | Required | Default | Description |
 |----------|----------|---------|-------------|
-| `--input-dir` | Yes | — | Root of a JASEN results or backup tree (the directory holding `mtuberculosis/`) |
-| `-o`/`--output-prefix` | Yes | — | Writes `<prefix>_summary.csv` and `<prefix>_differences.csv`; a trailing `.csv` is dropped |
+| `--input-dir` | Yes | — | Root of a JASEN results or backup tree (the directory holding `mtuberculosis/`), or a directory of `<sample_id>_tbprofiler.json` files |
+| `--baseline-dir` | No | — | Compare with the tb-profiler results in this directory, laid out like `--input-dir`, instead of Bonsai. Can't be combined with `--db-name`, `--db-collection` or `--address` |
+| `-o`/`--output-prefix` | Yes | — | Writes `<prefix>_summary.csv` and `<prefix>_differences.csv`, or the files under [Comparing two runs](#comparing-two-runs); a trailing `.csv` is dropped |
 | `--db-name` | No | `bonsai` | Bonsai v2 MongoDB database |
 | `--db-collection` | No | `sample` | Bonsai v2 sample collection |
 | `--address`/`--uri` | No | `mongodb://localhost:27017/` | Bonsai MongoDB address ([Connecting to Bonsai](#connecting-to-bonsai)) |
@@ -433,6 +436,36 @@ jasentool compare-results \
   --input-dir /fs1/results/jasen_1.3.0_validation \
   --db-name bonsai --address mongodb://bonsai.host:27017/ \
   -o tb_validation
+```
+
+### Comparing two runs
+
+`--baseline-dir` compares the run with an earlier run of the same samples, for example to see what a new TB-Profiler version or WHO catalogue changes. TB-Profiler 6 and 7 results can be compared with each other. Bonsai isn't read.
+
+For every sample and drug, it compares the drug call and the variants in WHO group 1 (`Assoc w R`), 2 (`Assoc w R - Interim`) or 3 (`Uncertain significance`) in either run. Variants are matched on genome position, ref and alt, or on gene and change when the two versions place the same variant differently.
+
+- **`<prefix>_summary.csv`** — one row per sample: the TB-Profiler version, database and lineage on each side, the main lineage's read support in percent, and the number of differences. `status` is `identical`, `differs`, `missing_in_run` or `missing_in_baseline` (no tb-profiler JSON, or one that couldn't be parsed). Versions and databases don't count as differences.
+- **`<prefix>_who_groups.csv`** — one row per variant and drug whose group differs, with the group (1-5) and its source on each side. The source is the catalogue the grade comes from, which isn't always WHO: the converged database also grades variants from FoHM and tbdb. `status` is one of:
+  - `group_changed`
+  - `not_graded_in_run`, `not_graded_in_baseline`: called on both sides, but the database on that side doesn't grade it for the drug
+  - `not_called_in_run`, `not_called_in_baseline`: also when that side's database doesn't cover the gene
+  - `qc_fail_in_run`, `qc_fail_in_baseline`: failed TB-Profiler's QC on that side
+- **`<prefix>_drug_calls.csv`** — one row per drug whose call differs, with the variants behind the call on each side. `status` is one of:
+  - `call_changed`: between `S`, `R` and `W` (TB-Profiler 7's warning, neither resistant nor susceptible)
+  - `level_changed`: same call, different level, e.g. `R (low)` to `R (high)`. TB-Profiler 6 gives no levels, so `R` to `R (high)` between 6 and 7 is new detail rather than a changed result
+  - `drug_only_in_run`, `drug_only_in_baseline`: resistant, for a drug that no sample on the other side mentions, such as rifapentine before WHO catalogue v3. The call on that side is left empty
+
+TB-Profiler 7 labels variants its database doesn't grade as `Uncertain significance` with no source. These aren't counted as group 3.
+
+**Example**
+
+```bash
+jasentool rerun-software --tool tbprofiler \
+  -i samplesheet.csv --db /path/to/tbdb/who_v3 -o tbprofiler_rerun/
+
+jasentool compare-results \
+  --baseline-dir /fs1/results/jasen --input-dir tbprofiler_rerun/ \
+  -o tbprofiler_7
 ```
 
 ## compare-distances

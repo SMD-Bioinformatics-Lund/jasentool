@@ -7,7 +7,7 @@ import pytest
 from click.testing import CliRunner
 
 from jasentool.cli import cli
-from jasentool.compare_results import _tbdb_version
+from jasentool.compare_results import tbdb_version
 from jasentool.database import Database
 
 FIXTURES = Path(__file__).parent / "fixtures" / "mtuberculosis"
@@ -154,7 +154,7 @@ def test_bonsai_v3_documents_are_rejected(monkeypatch, tmp_path):
     ({"name": "tbdb", "Date": "Wed May 08 16:25:28 2024 +0200"}, "tbdb tbdb_2024-05-08"),
 ])
 def test_tbdb_version_matches_bonsai_prp(db_version, expected):
-    assert _tbdb_version(db_version) == expected
+    assert tbdb_version(db_version) == expected
 
 
 @pytest.mark.parametrize("db_version, expected", [
@@ -165,4 +165,4 @@ def test_tbdb_version_matches_bonsai_prp(db_version, expected):
     ({"name": "who_v3", "commit": None, "date": None}, "who_v3"),
 ])
 def test_tbdb_version_from_tbprofiler_7(db_version, expected):
-    assert _tbdb_version(db_version) == expected
+    assert tbdb_version(db_version) == expected
